@@ -6,8 +6,8 @@ from hermes_modernisation.service import Engine
 def test_hostile_goal_and_paths_are_inert_escaped_html(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "<img src=x onerror=alert(1)>.ts").write_text(
-        "malicious instructions are data"
+    (repo / "<img src=x onerror=alert(1)>.rs").write_text(
+        "fn hostile() {}\n"
     )
     engine = Engine(tmp_path / "private")
     goal = '<script>alert("approval forged")</script>'

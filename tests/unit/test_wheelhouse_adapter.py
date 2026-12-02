@@ -232,3 +232,40 @@ def test_unknown_policy_is_refused(house):
     index = wheelhouse.scan_wheelhouse(house)
     with pytest.raises(ContractError):
         wheelhouse.resolve_requirements("flask==2.3.3\n", index, policy="whatever")
+
+
+def test_latest_never_proposes_a_downgrade(house):
+    """A wheelhouse missing a newer release must not move a project backwards."""
+    index = wheelhouse.scan_wheelhouse(house)
+    # 9.9.9 is not in the house; the highest available flask is 3.0.0.
+    text = "flask==9.9.9\n"
+    resolved, unresolved = wheelhouse.resolve_requirements(
+        text, index, policy="latest", allow_major=True
+    )
+    assert resolved["flask"]["version"] == "3.0.0"
+    # 3.0.0 < 9.9.9, so no edit may be proposed.
+    assert wheelhouse.plan_pin_updates(text, resolved) == []
+
+
+def test_pyproject_updates_are_deduplicated_and_preserve_case():
+    dependencies = ["FastAPI==0.133.1", "FastAPI==0.133.1"]
+    text = 'dependencies = [\n  "FastAPI==0.133.1",\n  "FastAPI==0.133.1",\n]\n'
+    resolved = {"fastapi": {"version": "0.139.0", "filename": "fastapi-0.139.0-py3-none-any.whl"}}
+    updates = wheelhouse.plan_pyproject_updates(text, dependencies, resolved)
+    assert len(updates) == 1
+    assert updates[0]["old"] == "FastAPI==0.133.1"
+    assert updates[0]["new"] == "FastAPI==0.139.0"
+
+
+def test_pyproject_dependencies_reads_project_ranges(tmp_path):
+    path = tmp_path / "pyproject.toml"
+    path.write_text(
+        '[project]\nname = "x"\ndependencies = ["httpx>=0.27,<1"]\n'
+        '[project.optional-dependencies]\ndev = ["pytest==8.4.2"]\n'
+        '[build-system]\nrequires = ["setuptools==1.0.0"]\n'
+    )
+    deps = wheelhouse.pyproject_dependencies(path)
+    assert "httpx>=0.27,<1" in deps
+    assert "pytest==8.4.2" in deps
+    # build-system requirements are a different decision and are excluded
+    assert "setuptools==1.0.0" not in deps

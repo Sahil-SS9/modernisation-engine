@@ -1,6 +1,22 @@
 # Current execution / interruption pickup
 
-**Pickup, 2 December 2026 (later) — v0.0.3: offline dependency adapter delivered.**
+**Pickup, 2 December 2026 (latest) — v0.0.4: real-project trial, TS/JS, execution
+still refused.**
+
+Done and gated: the adapter now reads `pyproject.toml`, never proposes a downgrade,
+and `jslex.py` inventories TypeScript/JavaScript lexically (unsupported files on the
+trial project: 22 -> 0). Gate: **641 passed, 0 failed**.
+
+Next, and it needs an owner decision first: **execution**. It is blocked on a trust
+chain, not on code — an operator public key, a published immutable image in
+`repo@sha256:...` form, a registered behaviour contract, and owner-signed grants.
+Decide where the trust root lives (separate operator machine, offline key, or a
+local registry with a pinned digest) and the rest can be built against it. Do not
+improvise keys to make the error go away.
+
+---
+
+**Earlier, v0.0.3 — offline dependency adapter delivered.**
 
 `adapters/wheelhouse.py` fills the `dependencies.resolve()` seam: offline
 resolution from a wheelhouse on disk, same-major upgrades by default, literal

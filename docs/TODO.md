@@ -1,8 +1,50 @@
 # Remaining work — Modernisation Engine
 
-Current state (2 December 2026): **v0.0.3 RELEASED CANDIDATE — CANONICAL GATE GREEN — OFFLINE DEPENDENCY ADAPTER BUILT — ENGINE EXECUTION STILL NOT AVAILABLE.** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline; the gated execution flow still needs a trusted operator configuration and a reviewed behaviour contract. Points 1–3 are built and independently reviewed (seven rounds, closing PASS WITH NOTES). Point 4 remains HOLD. Catalogue re-pin tracks the current release as `NousResearch/hermes-agent#162965`.
+Current state (2 December 2026): **v0.0.4 — REAL-PROJECT TRIAL PASSED — TYPESCRIPT/JS NOW READ — ENGINE EXECUTION STILL NOT AVAILABLE (OWNER DECISION NEEDED).** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline and refuses downgrades; TS/JS are inventoried lexically. The gated execution flow is blocked on a trust chain, not on code. Points 1–3 are built and independently reviewed (seven rounds, closing PASS WITH NOTES). Point 4 remains HOLD. Catalogue re-pin tracks the release as `NousResearch/hermes-agent#162965`.
 
 Historical state: **PARTIAL / ACTIVE points 1–3 BUILD** (owner instruction 20 October 2026). The owner-approved real v5 trial is COMPLETE; the full engine is not. STOP before point 4 final review/release; per-change correctness tests remain mandatory. Requirements: [updated plan](PLAN.md); pickup: [handoff](HANDOFF.md). Historical v5 producing baseline: `c343e0bbb26f613571dd03602321b74b08b4ecf2` (the older `b914c6d` is historical). The active build below changes executable code and has its own source-bound receipts.
+
+## Owner-ordered follow-up — 2 December 2026 (v0.0.4)
+
+The owner asked for three things in order: try the adapter on a real project, build
+execution, then read TypeScript.
+
+**1. Real-project trial — DONE.** Run read-only against `hermes-walkie-talkie`
+(11 pinned dependencies) with a 229-wheel house built from wheels already on disk.
+It proposed exactly one upgrade, `fastapi 0.133.1 -> 0.139.0`, refused seven
+requirements, wrote nothing, used no network.
+
+Two defects the trial exposed, both fixed:
+
+- `latest` proposed a **downgrade** (`pytest 8.4.2 -> 8.3.5`) because the wheelhouse
+  lacked a newer release. Candidates that are not strictly newer are now dropped.
+- Real projects declare dependencies in `pyproject.toml`, which the adapter could not
+  read at all. It now parses `[project]`, `[project.optional-dependencies]` and
+  `[dependency-groups]` via `tomllib`, and deliberately ignores `[build-system]`
+  because changing a build backend is a different decision.
+
+**2. Execution — NOT STARTED, and deliberately so.** The blocking error is
+`EXECUTION_UNAVAILABLE: trusted operator configuration required`, and the operator
+configuration is a trust chain, not a settings file. It needs:
+
+- an Ed25519 public key registered as the operator identity, with the private key
+  held outside the repository;
+- an `images` allow-list in `repo@sha256:<64 hex>` form, which means a published
+  immutable image, not a local `sha256:<id>` tag like the one this repository builds;
+- a registered protected behaviour contract, then owner-signed grants.
+
+Improvised signing keys and an ad-hoc contract would produce something that looks
+gated and is not, which is worse than the current honest refusal. This needs its own
+session with an explicit decision on where the trust root lives.
+
+**3. TypeScript/JavaScript — DONE.** `jslex.py` extracts declarations and module
+specifiers lexically. It is a pattern matcher, not a parser: there is no scope
+resolution, comments are not stripped, and every dependency it reports carries
+`resolution: "unverified"`. On the trial project, `unsupported_paths` fell from 22 to
+0 with 105 declarations and 45 imports inventoried. Rust/Go/Java/C# remain
+unsupported on purpose.
+
+Gate: **641 passed, 0 failed**, ruff clean, validator `ok:true`.
 
 ## Offline dependency adapter — 2 December 2026 (v0.0.3)
 

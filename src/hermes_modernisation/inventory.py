@@ -6,6 +6,7 @@ from pathlib import Path
 from .identity import snapshot, read_source
 from .jsonio import ContractError
 from .rules import candidate, SCHEMA_NAME
+from . import jslex
 
 
 LANGUAGES = {
@@ -37,7 +38,18 @@ def assess(repo):
         if not language:
             continue
         languages[language] = languages.get(language, 0) + 1
+        if language in {"typescript", "javascript"}:
+            raw, _ = read_source(repo, path)
+            if hashlib.sha256(raw).hexdigest() != record["sha256"]:
+                raise ContractError("Source changed during assessment")
+            # TypeScript/JavaScript are read lexically, never parsed or executed.
+            file_symbols, file_dependencies = jslex.facts(path, raw)
+            symbols.extend(file_symbols)
+            dependencies.extend(file_dependencies)
+            continue
         if language != "python":
+            # Rust/Go/Java/C# and anything else are counted but not read: there is no
+            # extractor for them, and inventing one would be a claim, not a fact.
             unsupported.append(path)
             continue
         raw, _ = read_source(repo, path)

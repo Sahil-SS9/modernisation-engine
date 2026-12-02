@@ -208,22 +208,30 @@ def resolve_requirements(text, index, python=None, policy="keep", allow_major=Fa
     return resolved, unresolved
 
 
+def _newer(candidate, current):
+    """True only when ``candidate`` is strictly newer than ``current``."""
+    return _version_key(candidate) > _version_key(current)
+
+
 def plan_pin_updates(text, resolved):
     """Return the literal edits that move each pinned line to its resolved version.
 
     Only the version token changes.  The name, extras, marker and comment are
     preserved byte-for-byte, so an edit cannot quietly drop a constraint.
+
+    A candidate that is not strictly newer is dropped: picking the highest wheel in
+    a wheelhouse that happens to lack a recent release would otherwise *downgrade*
+    a project while calling itself an upgrade.
     """
     updates = []
+    seen = set()
     for number, line in enumerate(text.splitlines(), start=1):
         requirement = parse_requirement(line)
         if requirement is None or not requirement["pin"]:
             continue
         chosen = resolved.get(requirement["name"])
-        if not chosen or chosen["version"] == requirement["version"]:
+        if not chosen or not _newer(chosen["version"], requirement["version"]):
             continue
-        old = f"{requirement['name']}=={requirement['version']}"
-        new = f"{requirement['name']}=={chosen['version']}"
         # Rebuild from the raw line so casing of the original name survives.
         match = re.match(r"(?i)" + re.escape(requirement["name"]), requirement["raw"].lstrip())
         if not match:
@@ -231,8 +239,9 @@ def plan_pin_updates(text, resolved):
         original_name = requirement["raw"].lstrip()[: match.end()]
         old = f"{original_name}=={requirement['version']}"
         new = f"{original_name}=={chosen['version']}"
-        if old not in requirement["raw"]:
+        if old not in requirement["raw"] or old in seen:
             continue
+        seen.add(old)
         updates.append(
             {
                 "line": number,
@@ -320,20 +329,35 @@ def main(argv=None):
         description="Offline wheelhouse resolution and pin-upgrade plan"
     )
     parser.add_argument("--wheelhouse", required=True, type=Path)
-    parser.add_argument("--requirements", required=True, type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--requirements", type=Path)
+    source.add_argument("--pyproject", type=Path)
     parser.add_argument("--python", default=None)
     parser.add_argument("--policy", choices=("keep", "latest"), default="keep")
     parser.add_argument("--allow-major", action="store_true")
     parser.add_argument("--apply", action="store_true", help="write the pin edits back")
     args = parser.parse_args(argv)
 
-    text = args.requirements.read_text()
+    target = args.requirements or args.pyproject
+    text = target.read_text()
+    dependencies = None
     try:
         index = scan_wheelhouse(args.wheelhouse)
-        resolved, unresolved = resolve_requirements(
-            text, index, python=args.python, policy=args.policy, allow_major=args.allow_major
-        )
-        updates = plan_pin_updates(text, resolved)
+        if args.pyproject:
+            dependencies = pyproject_dependencies(args.pyproject)
+            resolved, unresolved = resolve_requirements(
+                "\n".join(dependencies),
+                index,
+                python=args.python,
+                policy=args.policy,
+                allow_major=args.allow_major,
+            )
+            updates = plan_pyproject_updates(text, dependencies, resolved)
+        else:
+            resolved, unresolved = resolve_requirements(
+                text, index, python=args.python, policy=args.policy, allow_major=args.allow_major
+            )
+            updates = plan_pin_updates(text, resolved)
     except (ContractError, DependencyResolutionBlocked) as error:
         print(json.dumps({"error": "REFUSED", "message": str(error), "execution_performed": False}))
         return 2
@@ -361,6 +385,71 @@ def main(argv=None):
     )
     return 0
 
+
+
+def _pyproject_sections(value):
+    """Yield dependency lists from a parsed pyproject document."""
+    project = value.get("project") or {}
+    for entry in project.get("dependencies") or []:
+        yield entry
+    for group in (project.get("optional-dependencies") or {}).values():
+        for entry in group or []:
+            yield entry
+    for group in (value.get("dependency-groups") or {}).values():
+        for entry in group or []:
+            if isinstance(entry, str):
+                yield entry
+
+
+def pyproject_dependencies(path):
+    """Return the requirement strings declared in a pyproject file.
+
+    ``tomllib`` is the source of truth for *what* is declared; the caller keeps the
+    original text so edits stay literal.  Build-system requirements are excluded on
+    purpose: changing a build backend is a different decision from bumping a pin.
+    """
+    import tomllib
+
+    raw = Path(path).read_bytes()
+    value = tomllib.loads(raw.decode("utf-8"))
+    return [entry for entry in _pyproject_sections(value) if entry]
+
+
+def plan_pyproject_updates(text, dependencies, resolved):
+    """Return literal edits for declarations in ``dependencies``.
+
+    Only an entry that is already an exact pin is rewritten.  The quoted literal is
+    replaced as a whole, so nothing outside the version token can move.
+    """
+    updates = []
+    seen = set()
+    for entry in dependencies:
+        requirement = parse_requirement(entry.strip())
+        if requirement is None or not requirement["pin"]:
+            continue
+        chosen = resolved.get(requirement["name"])
+        if not chosen or not _newer(chosen["version"], requirement["version"]):
+            continue
+        old_token = f"{requirement['name']}=={requirement['version']}"
+        # Preserve the original casing of the distribution name.
+        match = re.match(r"(?i)" + re.escape(requirement["name"]), entry.strip())
+        if not match:
+            continue
+        original_name = entry.strip()[: match.end()]
+        old_token = f"{original_name}=={requirement['version']}"
+        new_token = f"{original_name}=={chosen['version']}"
+        if old_token not in text or old_token in seen:
+            continue
+        seen.add(old_token)
+        updates.append(
+            {
+                "old": old_token,
+                "new": new_token,
+                "from_version": requirement["version"],
+                "to_version": chosen["version"],
+            }
+        )
+    return updates
 
 if __name__ == "__main__":
     raise SystemExit(main())

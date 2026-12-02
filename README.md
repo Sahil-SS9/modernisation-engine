@@ -44,7 +44,7 @@ The [architecture notes](docs/architecture.md) explain the flow and trust bounda
 Checked against a real 249-file application, not a fixture:
 
 - **It does not upgrade anything.** The plan came back with zero planned differences and zero files it would allow itself to change, and both `build` and `prepare` refused: `EXECUTION_UNAVAILABLE: trusted operator configuration required` and `No protected behaviour contract registered`. That refusal is the design, but it does mean a real migration is not available in this release.
-- **It reads Python only.** TypeScript and JavaScript files are reported as `unsupported_paths` rather than analysed, so on a mixed codebase the inventory has a known blind spot.
+- **It reads Python properly and TypeScript/JavaScript shallowly.** Python facts come from the AST. TypeScript/JavaScript declarations and imports are found by pattern rather than by a parser, so treat those entries as an index, not as analysis. Rust, Go, Java and C# are still reported as `unsupported_paths`.
 - **Dependency resolution needs an operator-supplied wheelhouse.** An offline adapter now ships — see below — and can move pins to newer wheels already on disk, but nothing enrols it automatically, it handles direct requirements only, and the engine's gated execution flow still refuses until a trusted operator configuration exists.
 - **The dependency graph is lexical.** Dynamic calls and imports are unverified, and the engine says so in every assessment instead of claiming a complete graph.
 
@@ -57,12 +57,24 @@ against wheels already on disk and emits exact literal pin edits, so it needs no
 network, no credentials and no model:
 
 ```sh
+# requirements.txt style
 python -m hermes_modernisation.adapters.wheelhouse \
   --wheelhouse /path/to/wheels \
   --requirements requirements.txt \
   --python 3.14 \
   --policy latest
+
+# pyproject.toml style
+python -m hermes_modernisation.adapters.wheelhouse \
+  --wheelhouse /path/to/wheels \
+  --pyproject pyproject.toml \
+  --python 3.14 \
+  --policy latest
 ```
+
+Run against a real project (`hermes-walkie-talkie`, 11 pinned dependencies) it
+proposed one upgrade — `fastapi==0.133.1` to `0.139.0` — and refused seven
+requirements it could not honestly resolve.
 
 It prints the resolution, any refusals, and the edits it would make. Add
 `--apply` to write them. On a sample file:
@@ -77,6 +89,9 @@ The rules it will not break:
 
 - **Same major by default.** A major bump is a breaking-change decision, so it
   needs `--allow-major`.
+- **Never backwards.** A wheelhouse that lacks a recent release cannot move a
+  project to an older one; candidates that are not strictly newer are dropped. This
+  was a real defect: against a thin wheelhouse it proposed `pytest 8.4.2 -> 8.3.5`.
 - **Pins only.** A range is left alone; choosing a version for `>=2.0` is a
   decision, not a rewrite.
 - **Markers and comments survive.** Only the version token changes.

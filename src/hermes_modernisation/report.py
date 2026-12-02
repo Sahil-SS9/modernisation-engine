@@ -46,7 +46,7 @@ def render(job, comparison):
         + rows
         + """</table><h2>Missing evidence</h2><ul>"""
         + gaps
-        + """</ul><h2>Unsupported lexical parsing</h2><p>Only Python AST facts are extracted. Other code files remain unverified; arbitrary business rules are not inferred.</p><ul>"""
+        + """</ul><h2>Unsupported lexical parsing</h2><p>Python facts are AST-derived and TypeScript/JavaScript declarations are found lexically. Other code files remain unverified; arbitrary business rules are not inferred.</p><ul>"""
         + unsupported
         + """</ul><h2>Safety and provenance</h2><p>No repository program or model is run by report generation. This private engineering preview makes no equivalence, cost-saving or production-readiness claim. Source instructions and names are untrusted data. Rendering is escaped, offline and contains no scripts, remote fonts, analytics or outbound assets.</p></html>"""
     )
