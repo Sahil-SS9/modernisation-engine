@@ -45,10 +45,10 @@ longer exists, and is **not** independently reproduced here.
 Pinned toolchain from `scripts/checks.sh` (pytest 9.1.1, ruff 0.15.10,
 cryptography 50.0.1, setuptools 83.0.0) in a fresh venv, host Python 3.14.7:
 
-| Run | Before fixes (`fa35d96`) | After fixes (`841d4a2`) |
+| Run | Before fixes (`fa35d96`) | After fixes (`11f102e`) |
 |---|---|---|
-| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 562 passed, 2 skipped |
-| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 560 passed, 2 skipped |
+| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 572 passed, 2 skipped |
+| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 570 passed, 2 skipped |
 | `ruff check src tests scripts __init__.py` | pass | pass |
 
 The failure set is identical before and after and is entirely environmental:
@@ -96,6 +96,13 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
    - the first allowlist wrongly refused ordinary source in many languages
      (Zig, Nim, OCaml, Clojure, F#, CUDA, Cython, Solidity, Fortran, Groovy, VB,
      assembly, `.mts`/`.cts`, and the template families).
+   A fifth round found four more declarations written as source — `build.zig`,
+   `build.clj`, `project.clj` (Leiningen), `xmake.lua` — plus Go's vendored
+   manifest `vendor/modules.txt`, all closed in `11f102e`. It also caught a
+   false positive from round four: the blanket `*.config.*` pattern refused
+   application modules such as Angular's `app.config.ts`. That pattern is
+   replaced by an explicit tuple of conventional tool-config prefixes, so
+   refusing a build config no longer refuses application source.
    Deliberate consequence: proposals cannot edit configuration or data formats
    (`.json`, `.toml`, `.yaml`, `.xml`, `.ini`, `.cfg`). Sanctioned metadata
    edits belong to the reviewed recipe lane and its preimage checks.
