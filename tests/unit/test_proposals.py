@@ -1,6 +1,6 @@
 import hashlib
 import pytest
-from hermes_modernisation.proposals import validate_proposal, stage_candidate
+from hermes_modernisation.proposals import (forbidden_edit, stage_candidate, validate_proposal)
 from hermes_modernisation.identity import snapshot
 from hermes_modernisation.jsonio import ContractError
 
@@ -144,6 +144,13 @@ def _dependency_proposal(repo, path):
         "mix.exs",
         "packages.config",
         "libs.versions.toml",
+        # Reviewer-identified residual standard manifests.
+        "Package.resolved",
+        "Cartfile.resolved",
+        "Manifest.toml",
+        "build.sbt",
+        "ivy.xml",
+        "dev-environment.yml",
     ],
 )
 def test_dependency_manifest_variants_are_refused_even_when_allowlisted(
@@ -156,6 +163,20 @@ def test_dependency_manifest_variants_are_refused_even_when_allowlisted(
     with pytest.raises(ContractError, match="Protected"):
         stage_candidate(repo, tmp_path / "candidate", proposal)
     assert not (tmp_path / "candidate").exists()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "environmental.yml",
+        "environments.yml",
+        "docs/environment.md",
+        "src/environmental.py",
+        "src/conda_utils.py",
+    ],
+)
+def test_environment_named_source_and_config_paths_are_not_manifests(path):
+    assert forbidden_edit(path) is None
 
 
 def test_ordinary_requirements_module_is_not_a_dependency_manifest(tmp_path):

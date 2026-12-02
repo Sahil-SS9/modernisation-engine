@@ -83,12 +83,16 @@ MANIFEST_PATTERNS = (
     re.compile(
         r"(?:[^/]*[-_.])?(?:requirements|constraints)(?:[._-][^/]+)?\.(?:txt|in)\Z"
     ),
-    # conda environment declarations
-    re.compile(r"(?:environment|conda)[^/]*\.ya?ml\Z"),
+    # conda environment declarations.  Allow a prefix (``dev-environment.yml``)
+    # and a separator suffix, but never a word that merely starts with
+    # "environment" or "conda" (``environmental.yml``, ``conda_utils.py``).
+    re.compile(r"(?:[^/]*[-_.])?(?:environment|conda)(?:[-_.][^/]*)?\.ya?ml\Z"),
     # lockfile suffix families
     re.compile(r"[^/]*\.lock\Z"),
     re.compile(r"[^/]*\.lockfile\Z"),
     re.compile(r"[^/]*(?:[-_.])lock\.json\Z"),
+    # Swift Package.resolved / Carthage Cartfile.resolved pins
+    re.compile(r"[^/]*\.resolved\Z"),
 )
 # Declaration manifests that share no suffix family.
 DECLARATION_FILES = {
@@ -108,6 +112,10 @@ DECLARATION_FILES = {
     "npm-shrinkwrap.json",
     "poetry.toml",
     "uv.toml",
+    "manifest.toml",
+    "build.sbt",
+    "ivy.xml",
+    "cartfile",
 }
 FILES_LOWER = {item.lower() for item in FILES} | DECLARATION_FILES
 
