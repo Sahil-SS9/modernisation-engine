@@ -5,6 +5,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .images import validate_image
+from .jsonio import ContractError
+
 
 @dataclass(frozen=True)
 class SandboxSpec:
@@ -20,8 +23,10 @@ def docker_argv(spec: SandboxSpec) -> list[str]:
     Pure construction is NOT execution authority. A trusted executor must verify
     rootless runtime, exact source identity and an authentic one-use grant.
     """
-    if not re.fullmatch(r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", spec.image):
-        raise ValueError("Image must use a full immutable SHA-256 digest")
+    try:
+        validate_image(spec.image)
+    except ContractError as error:
+        raise ValueError("Image must use a full immutable SHA-256 digest") from error
     if not re.fullmatch(r"modernise-[a-z0-9-]{1,50}", spec.name):
         raise ValueError("Invalid container name")
     if not spec.source.is_absolute() or not spec.source.is_dir():

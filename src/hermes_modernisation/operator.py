@@ -7,11 +7,11 @@ The enrolled owner/host and its files remain the trust root, not a hostile host.
 
 import base64
 import os
-import re
 from pathlib import Path
 
 from .baseline import read_artifact
 from .contracts import fields
+from .images import validate_image
 from .jsonio import ContractError, identifier, loads
 
 
@@ -58,8 +58,10 @@ class OperatorPolicy:
                 raise ContractError("An Ed25519 public verification key is required")
             self.public_keys[actor] = raw
         images = value["images"]
-        if type(images) is not list or not 1 <= len(images) <= 20 or any(type(image) is not str or not re.fullmatch(r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", image) for image in images):
+        if type(images) is not list or not 1 <= len(images) <= 20:
             raise ContractError("Explicit immutable allowed runtime images required")
+        for image in images:
+            validate_image(image)
         self.images = tuple(images)
         self.profile = profile
 

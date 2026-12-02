@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from .identity import read_source, safe_relative, snapshot
+from .images import validate_image
 from .jsonio import ContractError, dumps, loads, identifier
 from .proposals import forbidden_edit
 
@@ -61,10 +62,7 @@ def validate_contract(value, source, source_digest):
     fields(value["runtimes"], {"baseline", "candidate"}, "runtime pair")
     for runtime in value["runtimes"].values():
         fields(runtime, {"image", "argv"}, "runtime")
-        if type(runtime["image"]) is not str or not re.fullmatch(
-            r"[a-z0-9./_-]+@sha256:[a-f0-9]{64}", runtime["image"]
-        ):
-            raise ContractError("Runtime image must be pinned by digest")
+        validate_image(runtime["image"])
         argv = runtime["argv"]
         if type(argv) is not list or not 1 <= len(argv) <= 128 or any(
             type(arg) is not str or "\0" in arg or len(arg) > 16384 for arg in argv

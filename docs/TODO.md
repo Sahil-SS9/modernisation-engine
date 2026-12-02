@@ -1,8 +1,42 @@
 # Remaining work — Modernisation Engine
 
-Current state (2 December 2026): **v0.0.5 — TRUST ROOT BUILT AND ACCEPTED — EXECUTION NOW BLOCKED ONLY ON TWO DOCUMENTS.** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline and refuses downgrades; TS/JS are inventoried lexically; and an operator identity, configuration and grant signer now exist and are accepted by the engine's own policy. With that configuration present, `build` reports `Authentic owner review required` and `prepare` reports `No protected behaviour contract registered` — which are the correct next gates, not missing code.
+Current state (2 December 2026): **v0.0.6 — FIRST REAL BEHAVIOUR CONTRACT REGISTERED AND REVIEWED — NEXT GATE IS THE BASELINE RUN.** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline and refuses downgrades; TS/JS are inventoried lexically; an operator trust root and grant signer exist and are accepted; and a real contract for the agent-peer frame codec is validated, registered, and its owner review signed and accepted. The engine now stops at the baseline attempt: `prepare(phase="baseline")` → sign that exact operation → `run`. A proposal cannot be saved before a baseline exists, and a `migration` review needs both, so the ordering is baseline, then proposal, then build.
 
 Historical state: **PARTIAL / ACTIVE points 1–3 BUILD** (owner instruction 20 October 2026). The owner-approved real v5 trial is COMPLETE; the full engine is not. STOP before point 4 final review/release; per-change correctness tests remain mandatory. Requirements: [updated plan](PLAN.md); pickup: [handoff](HANDOFF.md). Historical v5 producing baseline: `c343e0bbb26f613571dd03602321b74b08b4ecf2` (the older `b914c6d` is historical). The active build below changes executable code and has its own source-bound receipts.
+
+## First real contract — 2 December 2026 (v0.0.6)
+
+Authored, validated, registered and reviewed: `docs/contracts/agent-peer-frame-codec.json`.
+
+It protects one rule in `hermes-walkie-talkie`: a frame is a 4-byte big-endian length
+followed by the UTF-8 payload, and a payload over the 65,536-byte ceiling is refused
+with `OversizedError` rather than truncated. 15 cases (10 fresh, 3 boundary, 2
+malformed), citations pinned to exact bytes and line ranges in `codec.py` and
+`constants.py`, and `agent_peer/codec.py` as the only path a candidate may touch.
+
+Expected outputs were produced by running the current code, so the contract encodes
+present behaviour rather than an intention.
+
+Chain proven: `validate_contract` accepted it against source digest `64d462a4…3877`;
+the engine stored it; `review_request` returned the exact decision; the operator signed
+it with `grant_for(..., field="decision")`; `review` accepted it.
+
+**Where it stops, precisely:** the job sits at `BASELINE_AUTHORITY_REQUIRED` with no
+`baseline_ref`. `candidates.save_proposal` requires a baseline, and
+`reviews.request(..., "migration")` requires `baseline_ref` *and* `proposal_ref`, so no
+proposal can be saved yet. The real order is: `prepare(phase="baseline")` → sign the exact
+operation → `run` → baseline observation → proposal → migration review → `build` →
+candidate `prepare`/`run` → `compare`.
+
+An earlier revision of this note claimed the proposal came first. An independent review
+checked the code (`candidates.py:15`, `reviews.py:39-41`) and the stored job, and it does
+not.
+
+Also added: `--field decision` on the signer, because reviews verify a `decision` payload
+where execution verifies an `operation` payload; a decision grant is refused when
+presented as an operation grant.
+
+Gate: see the verification line at the end of this section.
 
 ## Operator trust root — 2 December 2026 (v0.0.5)
 

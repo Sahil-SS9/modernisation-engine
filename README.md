@@ -133,7 +133,7 @@ operation is signed canonically, so a grant either matches that exact operation 
 not verify; grants are version 1, `max_uses: 1`, and expire.
 
 Verified on this machine: identity generated, configuration accepted by the engine's own
-`OperatorPolicy`, and a real signature round-trip through `ExternalAuthority` (10 tests).
+`OperatorPolicy`, and a real signature round-trip through `ExternalAuthority` (17 tests).
 With that configuration present the engine no longer refuses for lack of an operator — it
 now asks for the two documents it is supposed to ask for: an authentic owner review and a
 registered protected behaviour contract.
