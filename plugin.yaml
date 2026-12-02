@@ -1,5 +1,5 @@
 name: modernisation-engine
-version: 0.0.1
+version: 0.0.2
 manifest_version: 2
 kind: standalone
 description: Source-read-only assessment and migration evidence preview; execution gated.
