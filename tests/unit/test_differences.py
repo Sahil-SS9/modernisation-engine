@@ -180,3 +180,48 @@ def test_observed_comparison_discloses_only_contract_sealed_differences(tmp_path
     from hermes_modernisation.evidence_contracts import validate_comparison
 
     validate_comparison(comparison)
+
+
+def _comparison_stub(tmp_path):
+    """Minimal job/store for exercising the gap text without a full engine."""
+    from types import SimpleNamespace
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.py").write_text("x = 1\n")
+    from hermes_modernisation.identity import snapshot
+
+    job = {
+        "job_id": "j",
+        "goal": "g",
+        "repo": str(repo),
+        "assessment": {"source_digest": snapshot(repo)["digest"]},
+        "baseline_ref": {"attempt_id": "baseline_attempt", "phase": "baseline"},
+        "candidate_observation_ref": {"attempt_id": "candidate_attempt", "phase": "candidate"},
+    }
+    contract = {"cases": [{"id": "c", "kind": "fresh", "input": {}, "expected": {}, "rule_ids": ["r"]}],
+                "normalizations": [], "rules": [{"id": "r", "case_ids": ["c"]}], "scope": "s"}
+    evaluation = {"cases": [{"id": "c", "input_digest": "i", "output": {"v": 1},
+                             "matches_expected": True, "rule_ids": ["r"]}],
+                  "passed": 1, "failed": 0}
+    store = SimpleNamespace(contract_for=lambda job_id: contract)
+    return job, store, evaluation
+
+
+def test_mutation_gap_disappears_only_when_coverage_is_verified(tmp_path, monkeypatch):
+    from hermes_modernisation import observations, mutants
+
+    job, store, evaluation = _comparison_stub(tmp_path)
+    monkeypatch.setattr(observations, "read_one", lambda *args: evaluation)
+
+    monkeypatch.setattr(mutants, "build", lambda *args: {
+        "coverage": "verified", "detected": 4, "total": 4, "missing_evidence": []})
+    clean = observations.comparison(store, job, None)
+    assert not any("mutation" in gap for gap in clean["missing_evidence"])
+
+    monkeypatch.setattr(mutants, "build", lambda *args: {
+        "coverage": "unverified", "detected": 3, "total": 4,
+        "missing_evidence": ["One or more behavioural mutants were not detected"]})
+    dirty = observations.comparison(store, job, None)
+    gap = next(gap for gap in dirty["missing_evidence"] if "mutation" in gap)
+    assert "One or more behavioural mutants were not detected" in gap

@@ -123,3 +123,6 @@ Runtime cancellation/retirement is now exercised through six actual owned rootle
 
 The source tree must be readable by uid 65534 (`chmod -R go+rX`); otherwise execution stops
 with a clear precondition error rather than a container-side ModuleNotFoundError.
+
+Evidence for the regression trial and the real refactor trial lives in
+`~/modernisation-operator/evidence/20261202-real-trial/`.

@@ -471,3 +471,32 @@ Rule adequacy itself is a different lane (`rule_review`) and only applies to a
 
 The source repository was never modified: the candidate is an engine-owned copy under the
 operator workspace.
+
+## Real trial: a genuine refactor, no false alarm
+
+The chain above used a deliberate regression. The complement matters as much: does it
+stay quiet when the change is real and correct?
+
+Job `5a6f845da32e4fa1a5d4b08b37f41f25` carried a real tidy-up of `agent_peer/codec.py` — the size check extracted
+into `_frame_body()` and `encode_frame()` rewritten to call it. Nothing about behaviour
+changed.
+
+- baseline **15/15**, candidate **15/15**
+- comparison: **15 of 15 cases identical**, verdict `NOT_PROVEN`
+- mutation controls: **verified**, 18 of 18 detected
+- `missing_evidence`: `['Reviewed rule adequacy is not yet accepted']`
+
+The single remaining line is the rule-adequacy lane, which only applies to a
+`business-rule-v1` contract; this one is `json-batch-v1`. Nothing else is outstanding, and
+the verdict is still NOT_PROVEN because the engine never claims proof.
+
+## Where things live now
+
+- store: `~/modernisation-operator/data`
+- receipts, candidates, oracles: `~/modernisation-operator/workspace`
+- private key and operator config: `~/modernisation-operator/` (key mode 0600)
+- evidence bundle for both trials: `~/modernisation-operator/evidence/20261202-real-trial/`
+- trial source copy the contract is bound to: `~/projects/modernisation-trial/walkie-talkie`
+
+The 249 MB image tarball and the duplicate trial copy under `.hermes` were removed; the
+pinned image still exists in both Docker daemons and can be re-saved at any time.

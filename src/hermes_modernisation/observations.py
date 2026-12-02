@@ -109,7 +109,7 @@ def comparison(store, job, policy):
         raise ContractError("Assessed source changed; observed evidence is stale")
     baseline = job.get("baseline_ref")
     candidate = job.get("candidate_observation_ref")
-    result = {"schema_version": 1, "job_id": job["job_id"], "scope": job["goal"], "contract_scope": store.contract_for(job["job_id"])["scope"], "source_digest": job["assessment"]["source_digest"], "verdict": "NOT_PROVEN", "evidence_grade": GRADE, "execution_performed": False, "compared_cases": 0, "approved_differences": [], "missing_evidence": ["Reviewed rule adequacy and behavioural mutation controls are not yet accepted"], "unobserved_effects": ["filesystem", "database", "network", "unexposed internal state"]}
+    result = {"schema_version": 1, "job_id": job["job_id"], "scope": job["goal"], "contract_scope": store.contract_for(job["job_id"])["scope"], "source_digest": job["assessment"]["source_digest"], "verdict": "NOT_PROVEN", "evidence_grade": GRADE, "execution_performed": False, "compared_cases": 0, "approved_differences": [], "missing_evidence": ["Reviewed rule adequacy is not yet accepted"], "unobserved_effects": ["filesystem", "database", "network", "unexposed internal state"]}
     old = read_one(store, job, baseline, policy) if baseline else None
     new = read_one(store, job, candidate, policy) if candidate else None
     if old is None or new is None:
@@ -131,4 +131,15 @@ def comparison(store, job, policy):
     result.update(compared_cases=len(rows), baseline_passed=old["passed"], candidate_passed=new["passed"], baseline_failed=old["failed"], candidate_failed=new["failed"], cases=rows, baseline_receipt=baseline, candidate_receipt=candidate, approved_differences=approved)
     if old["failed"] or new["failed"]:
         result["missing_evidence"].append("Observed responses fail the unchanged protected oracle")
+    # Derive the mutation half from the same stored observation rather than asserting it.
+    # The receipt is deterministic, so recomputing it here cannot drift from the action
+    # that reports it separately.
+    from .mutants import build as mutant_receipt
+
+    mutant = mutant_receipt(job, contract, old, baseline["attempt_id"])
+    if mutant["coverage"] != "verified":
+        result["missing_evidence"].append(
+            "Behavioural mutation controls are not verified"
+            + (": " + "; ".join(mutant["missing_evidence"]) if mutant["missing_evidence"] else "")
+        )
     return result
