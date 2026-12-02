@@ -174,3 +174,23 @@ def test_protected_input_bytes_are_bound_by_the_signed_environment(tmp_path):
     env = e.environment(op)
     assert env.get("input_sha256") == hashlib.sha256(e.input_data).hexdigest()
     assert env["collector"] == "bounded-json-response-v1"
+
+
+def test_source_unreadable_by_the_sandbox_user_is_refused_early():
+    """umask 077 trees would otherwise fail inside the container as ModuleNotFoundError."""
+    from hermes_modernisation.executor import assert_sandbox_readable
+
+    identity = {
+        "files": [{"path": "agent_peer/codec.py", "mode": 0o600}],
+        "directories": [{"path": "agent_peer", "mode": 0o755}],
+    }
+    with pytest.raises(ContractError) as refused:
+        assert_sandbox_readable(identity)
+    assert "chmod -R go+rX" in str(refused.value)
+
+    identity["files"][0]["mode"] = 0o644
+    assert_sandbox_readable(identity)
+
+    identity["directories"][0]["mode"] = 0o700
+    with pytest.raises(ContractError):
+        assert_sandbox_readable(identity)

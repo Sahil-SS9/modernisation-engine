@@ -394,3 +394,34 @@ The original plan's §6 defines MT01–MT18. Retain every requirement; current t
 - Local live packages, generated request-bearing signers, real signatures and databases are deliberately excluded from Git. A docs checkpoint changes Git HEAD but does not change the recorded producing source. Revalidate and rebind a NEW package only when a new real execution is actually approved.
 - A skipped signing question is NOT approval. Exact real-run permission never approves arbitrary coding/model egress, installation or release.
 - The original public walkie-talkie repo, live Hermes and other projects—including Skill Foundry—are outside writable scope.
+
+## Baseline executed (first real run)
+
+The trial job `fb6b99b1` reached `BASELINED`. `hermes-walkie-talkie` at `c67d766` was frozen
+into the executor, run in the pinned image, and answered all 15 contract cases:
+
+- attempt `91b3cb16d53049bcb1b43b469b58d00b`
+- **15 passed, 0 failed**
+- grade `independently-observed-json-process-response`
+- baseline observation `71a1e264…0261`, oracle digest `990cc21e…e354`
+- source digest `171b7b49…223` (modes are part of the digest)
+
+Two real obstacles surfaced, both now handled:
+
+1. **The engine refuses a rootful daemon.** `docker info` on the default socket reports no
+   `name=rootless`, and `Executor.run` stops with "Rootless runtime not verified". This is
+   correct. The rootless daemon is reachable at `unix:///run/user/1001/docker.sock`; the
+   pinned image was loaded into it and its digest is unchanged
+   (`sha256:c8c75713…d697`). Any run must set `DOCKER_HOST` to that socket.
+2. **A tree made under umask 077 cannot be read by the sandbox user.** The container runs
+   as `65534:65534`, so the frozen copy needs `o+r` on files and `o+x` on directories.
+   The first attempt failed inside the container as `ModuleNotFoundError: agent_peer.codec`,
+   which is misleading. `executor.assert_sandbox_readable` now refuses early with
+   `chmod -R go+rX` in the message.
+
+The trial repository itself was never modified: it was copied to
+`/home/kensei/projects/modernisation-trial/walkie-talkie` (outside `.hermes`, which the
+sandbox refuses to mount), and all work happened on frozen copies.
+
+**Next link:** a proposal → `migration` review → `build` → candidate `prepare`/`run` →
+`compare`. Nothing has been proposed or built yet.

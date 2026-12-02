@@ -1,6 +1,6 @@
 # Current execution / interruption pickup
 
-**Pickup, 2 December 2026 (latest) — v0.0.5: trust root built; two documents left.**
+**Pickup, 2 December 2026 (latest) — v0.0.6: trust root built; two documents left.**
 
 Owner delegated the trust-root decision and it is now taken and implemented: a local
 offline key at `~/modernisation-operator` (`0700` dir, `0600` key), a configuration the
@@ -113,3 +113,13 @@ Existing approved fixed gate: `/home/kensei/projects/modernisation-benchmarks/co
 `evidence/remaining-build-20261020/configured-capture.json` binds the implemented source/test bytes to the 260/0/0/0 full gate, lint and validator. The public configured Engine fixture journey actually captured old/new JSON responses (15 each), retained and reverified authenticated observations, reserved/built its own candidate and recomputed compare/report without launches. Native review CLI/tool/registered-slash and standalone parsing are exercised; this is NOT a real owner-approved project trial. Outer proof remains NOT_PROVEN pending adequacy/mutation acceptance.
 
 Runtime cancellation/retirement is now exercised through six actual owned rootless cases; see `evidence/remaining-build-20261020/runtime-recovery.json` (270/0/0/0 full gate, lint and warning-free validator). Build-reservation quarantine/review/rebuild is now exercised at three actual crash seams; see `evidence/remaining-build-20261020/build-recovery.json`. Strict current MigrationJob headers and schema descriptors are now exercised on the native CLI/tool/registered slash; current source-bound gate is 285/0/0/0 at `evidence/remaining-build-20261020/job-header-sealed.json`. BusinessRule v1 candidates, authenticated owner-review records, the ExecutionReceipt/EvidenceComparison/ProofReport v1 output contracts and the exhaustive ownership state/profile/concurrency matrix are now landed (395/0/0/0 at `evidence/remaining-build-20261020/state-matrix.json`; 331/0/0/0 at `rule-review.json`; 317/0/0/0 at `evidence-contracts.json`). Slice 2a is complete. The current build closes point 2c and all point 3 rows at the owned-fixture boundary: gateway dispatch, batching, rule/difference/mutant proof and the full native journey are exercised at 439/0/0/0 (`evidence/remaining-build-20261021/point3.json`). Real dependency resolution remains explicitly blocked without an enrolled offline adapter; no live model/provider call, real project execution, installation/configuration or real-owner/private-key operation occurred. Point 4 remains HOLD.
+
+## Running the engine here
+
+    export DOCKER_HOST=unix:///run/user/1001/docker.sock   # rootless daemon; the default socket is refused
+    # the pinned image must exist in that daemon:
+    docker save modernisation-engine-gate:local -o /tmp/gate.tar
+    DOCKER_HOST=$DOCKER_HOST docker load -i /tmp/gate.tar
+
+The source tree must be readable by uid 65534 (`chmod -R go+rX`); otherwise execution stops
+with a clear precondition error rather than a container-side ModuleNotFoundError.

@@ -30,6 +30,28 @@ class CaptureFailure(ContractError):
         self.partial_output = partial_output
 
 
+def assert_sandbox_readable(identity):
+    """Fail early when the frozen tree cannot be read by the sandbox uid.
+
+    The container runs as an unprivileged user, so files need the "other read" bit and
+    directories the "other execute" bit. A checkout made under umask 077 has neither,
+    and the failure otherwise appears inside the container as a bare
+    ModuleNotFoundError, which says nothing about the real cause.
+    """
+    for record in identity["files"]:
+        if not record["mode"] & 0o004:
+            raise ContractError(
+                f"Source file {record['path']} is not readable by the sandbox user; "
+                "run chmod -R go+rX on the source tree"
+            )
+    for record in identity["directories"]:
+        if not record["mode"] & 0o001:
+            raise ContractError(
+                f"Source directory {record['path']} is not traversable by the sandbox user; "
+                "run chmod -R go+rX on the source tree"
+            )
+
+
 class Executor:
     def __init__(
         self,
@@ -95,6 +117,7 @@ class Executor:
         ) or source.resolve().is_relative_to(self.root.resolve()):
             raise ContractError("Executor storage must not overlap source")
         identifier(operation.get("attempt_id"))
+        assert_sandbox_readable(identity)
         # Validate every launch policy before any authority claim or execution.
         docker_argv(
             SandboxSpec(
