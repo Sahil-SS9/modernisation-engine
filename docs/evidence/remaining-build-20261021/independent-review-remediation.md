@@ -1,0 +1,107 @@
+# Independent review and remediation — 2 December 2026
+
+Read-only re-review of points 1–3 plus two focused fixes. This record does not
+close point 4 and does not claim release qualification.
+
+## Identity
+
+- Remote default branch `build/phase0` verified at
+  `fa35d9667283ec9c5246257a9ee5b076312fef7d` (`git ls-remote`), matching local
+  HEAD before review.
+- Review and fixes on local branch `review/independent-20261202`, not pushed.
+- Fix commits: `ae53874` (dependency manifests), `f9aff79` (tool registration).
+
+## Canonical gate: BLOCKED (prerequisite missing)
+
+The saved recipe (`.hermes/environment.json`) runs three lanes inside the
+approved image `modernise-validator-fixed@sha256:726624ad…`. That image is
+absent from this machine and the chain cannot be restored locally:
+
+- `docker image inspect` on the pinned digest: `No such image`.
+- The whole `modernise-validator-fixed` / `modernise-pr138686` chain is gone
+  from the daemon; `docker images -a` has no matching tag and there are no
+  build-cache layers.
+- Kensei's rootless data root still holds ~20 GB of containerd content but an
+  empty image store (64 KB, identity cache only), and the rootless daemon is
+  not running (`/run/user/1001/docker.sock` absent).
+
+The gate was therefore attempted, not simulated:
+`run-development.py all` exited **125** with
+`No such image: modernise-validator-fixed@sha256:726624ad…`
+(receipt `control/evidence/development-all-1796222231578435442.json`).
+
+Rebuilding the image would produce a third, unapproved identity from a base
+image that is also gone, so it was not attempted. **No test count in this
+record is a canonical-gate result.**
+
+The last recorded gate on this exact tree is the implementer's own
+`hermes-verify-license-final-20261021.json` (463 passed, 0 failed, lint and
+validator pass). It is self-produced, bound to an image that no longer exists,
+and is **not** independently reproduced here.
+
+## Substitute isolation actually run
+
+Pinned toolchain from `scripts/checks.sh` (pytest 9.1.1, ruff 0.15.10,
+cryptography 50.0.1, setuptools 83.0.0) in a fresh venv, host Python 3.14.7:
+
+| Run | Before fixes | After fixes |
+|---|---|---|
+| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 457 passed, 2 skipped |
+| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 455 passed, 2 skipped |
+| `ruff check src tests scripts __init__.py` | pass | pass |
+
+The failure set is identical before and after and is entirely environmental:
+`tests/host/*` and two schema tests need `/opt/hermes` and `/source`,
+`tests/integration/*` need `/reference` and `/benchmark`, and
+`tests/platform/test_native_isolation.py` needs the native isolation host. The
+two `tests/unit` failures are the documented hard-coded `/source` paths.
+The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
+
+## Findings
+
+1. **R2-P1 residual — dependency manifests (FIXED, `ae53874`).** The named
+   case was closed, but the policy still accepted the equally common suffix form
+   `dev-requirements.txt` / `test-requirements.txt`, plus pip
+   `constraints.txt`, conda `environment.yml` / `environment.yaml` /
+   `conda.yaml`, and the `packages.lock.json`, `Podfile.lock`, `mix.lock`,
+   `pubspec.lock`, `renv.lock` and `gradle.lockfile` lockfiles. A proposal could
+   rewrite a resolved dependency set through any of them. Fixed in the shared
+   `forbidden_edit` policy, so both the proposal and contract lanes close
+   together. `requirements/prod.txt.bak` remains allowed deliberately: pip does
+   not read it, so it is not a manifest.
+2. **R2-P2 verified (no change).** An ordinary `src/requirements.py` is not
+   rejected. Verified independently against the real policy function, together
+   with `requirements.py`, `app/requirements_engine.py`,
+   `src/requirements_test.py`, `src/requirements/__init__.py` and
+   `src/requirements/models.py`.
+3. **Tool registration was fail-open (FIXED, `f9aff79`).** Commit `ebc019a`
+   replaced a fail-closed collision refusal with a silent skip. Upstream
+   `PluginContext.register_tool` returns `None` when the tool was **not**
+   registered (shadow refusal, or a registration that did not take effect), so a
+   collision silently loaded a partial surface while `plugin.yaml` still
+   advertised every tool. The refusal is restored and every handle created
+   before it is released. The optional CLI/slash loop keeps tolerating `None`,
+   because `register_command` legitimately skips a surface reserved by a
+   built-in command; `register_cli_command` never returns `None`.
+
+Both fixes were witnessed RED before GREEN: the dependency parameters fail on
+the pre-fix tree (20 cases across both lanes) and the registration test fails
+against the pre-fix adapter (1 case), then all pass.
+
+## Live-host validator caveat
+
+`hermes plugins validate` on the live Hermes (`v0.23.5`, unpatched) now reports
+`capability probe: register() raised` for this plugin. Cause: the live
+validator's recording stub returns `None` from `register_tool`, which is the
+same value a real host uses to signal a refused registration. The approved
+validator in `control/validator-fix/plugin_validate.py` returns a
+`RecordingRegistration` handle instead — that is the carried validator repair —
+and the strict adapter passed validate `ok: true` under it at the gated commit
+`8393603`. Real plugin loads on an unpatched host are unaffected, because the
+live `PluginContext.register_tool` returns real handles.
+
+## Not proven
+
+Real-project upgrade, live provider/model calls, fresh dependency resolution,
+install, deploy, publication and point 4 independent release review remain
+unproven and unchanged by this round. The canonical gate could not be executed.
