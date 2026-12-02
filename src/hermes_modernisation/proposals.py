@@ -83,6 +83,11 @@ MANIFEST_SOURCE_NAMES = {
     "noxfile.py",
     "dodo.py",
     "fabfile.py",
+    "build.zig",
+    "build.clj",
+    "project.clj",
+    "build.boot",
+    "xmake.lua",
     "webpack.config.js",
     "webpack.config.ts",
     "vite.config.js",
@@ -96,11 +101,23 @@ MANIFEST_SOURCE_NAMES = {
 MANIFEST_PATH_PATTERNS = (
     # Swift versioned manifest, e.g. Package@swift-5.9.swift
     re.compile(r"package(?:@[^/]*)?\.swift\Z"),
-    # tool and build configs written as modules
-    re.compile(r"[^/]*\.config\.(?:js|ts|mjs|cjs|mts|cts)\Z"),
     # sbt build definitions and any Scala build script
     re.compile(r"project/[^/]*\.scala\Z"),
     re.compile(r"[^/]*\.sbt\Z"),
+    # Go vendored dependency manifest
+    re.compile(r"(?:^|/)vendor/modules\.txt\Z"),
+)
+# Build and tool configs written as modules.  Matched by conventional prefix
+# rather than a blanket "*.config.*", because application modules legitimately
+# end in ".config.ts" — Angular's app.config.ts is source, and refusing it would
+# block real work.
+TOOL_CONFIG_PREFIXES = (
+    "vite.config.", "vitest.config.", "webpack.config.", "rollup.config.",
+    "esbuild.config.", "tsup.config.", "next.config.", "nuxt.config.",
+    "svelte.config.", "astro.config.", "tailwind.config.", "postcss.config.",
+    "babel.config.", "jest.config.", "playwright.config.", "cypress.config.",
+    "eslint.config.", "prettier.config.", "gatsby-config.", "gatsby-node.",
+    "quasar.config.", "electron.vite.config.", "windi.config.",
 )
 
 
@@ -126,6 +143,8 @@ def forbidden_edit(path):
         return "hidden path"
     posix = "/".join(part.lower() for part in parts)
     if any(pattern.search(posix) for pattern in MANIFEST_PATH_PATTERNS):
+        return "dependency, build or test manifest"
+    if name.lower().startswith(TOOL_CONFIG_PREFIXES):
         return "dependency, build or test manifest"
     kind = _editable_kind(name)
     if kind is not None:

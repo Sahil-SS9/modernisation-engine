@@ -215,6 +215,11 @@ def test_source_and_prose_paths_remain_editable(path):
         "project/Build.scala",
         "project/Dependencies.scala",
         "rakefile.rb",
+        "build.zig",
+        "build.clj",
+        "project.clj",
+        "build.boot",
+        "xmake.lua",
         # Tool/build configs in module extensions.
         "webpack.config.mjs",
         "webpack.config.cjs",
@@ -269,6 +274,31 @@ def test_manifest_source_names_are_refused_as_manifests(path):
 )
 def test_source_languages_and_templates_remain_editable(path):
     assert forbidden_edit(path) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # Application code whose name merely ends in ".config.ts".  Refusing
+        # these blocks ordinary Angular/Nest work, so it is a false positive.
+        "src/app.config.ts",
+        "src/db.config.ts",
+        "src/nest.config.ts",
+    ],
+)
+def test_application_config_modules_remain_editable(path):
+    assert forbidden_edit(path) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "vendor/modules.txt",
+        "vendor/modules.TXT",
+    ],
+)
+def test_go_vendor_manifest_is_refused(path):
+    assert forbidden_edit(path) == "dependency, build or test manifest"
 
 
 @pytest.mark.parametrize(
