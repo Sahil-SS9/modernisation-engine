@@ -45,10 +45,10 @@ longer exists, and is **not** independently reproduced here.
 Pinned toolchain from `scripts/checks.sh` (pytest 9.1.1, ruff 0.15.10,
 cryptography 50.0.1, setuptools 83.0.0) in a fresh venv, host Python 3.14.7:
 
-| Run | Before fixes (`fa35d96`) | After fixes (`11f102e`) |
+| Run | Before fixes (`fa35d96`) | After fixes (`5bead12`) |
 |---|---|---|
-| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 572 passed, 2 skipped |
-| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 570 passed, 2 skipped |
+| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 578 passed, 2 skipped |
+| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 576 passed, 2 skipped |
 | `ruff check src tests scripts __init__.py` | pass | pass |
 
 The failure set is identical before and after and is entirely environmental:
@@ -103,6 +103,10 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
    application modules such as Angular's `app.config.ts`. That pattern is
    replaced by an explicit tuple of conventional tool-config prefixes, so
    refusing a build config no longer refuses application source.
+   A sixth round found both round-five path patterns unanchored: because they
+   were searched across the whole path, `src/mypackage.swift` matched
+   `package.swift` and `myproject/Build.scala` matched `project/`, so ordinary
+   source was refused. `5bead12` requires a path boundary for both.
    Deliberate consequence: proposals cannot edit configuration or data formats
    (`.json`, `.toml`, `.yaml`, `.xml`, `.ini`, `.cfg`). Sanctioned metadata
    edits belong to the reviewed recipe lane and its preimage checks.
