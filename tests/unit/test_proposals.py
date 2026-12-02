@@ -105,6 +105,24 @@ def _dependency_proposal(repo, path):
         "requirements/dev.txt",
         "requirements/base.in",
         "bun.lock",
+        # Suffix-form requirements files are the same manifest class: pip reads
+        # `dev-requirements.txt` exactly like `requirements-dev.txt`.
+        "dev-requirements.txt",
+        "test-requirements.txt",
+        "docs/requirements-docs-extra.txt",
+        # pip constraints files pin resolved dependency versions.
+        "constraints.txt",
+        # conda environment files declare the dependency set.
+        "environment.yml",
+        "environment.yaml",
+        "conda.yaml",
+        # Further ecosystem lockfiles are dependency manifests too.
+        "packages.lock.json",
+        "Podfile.lock",
+        "mix.lock",
+        "pubspec.lock",
+        "renv.lock",
+        "gradle.lockfile",
     ],
 )
 def test_dependency_manifest_variants_are_refused_even_when_allowlisted(

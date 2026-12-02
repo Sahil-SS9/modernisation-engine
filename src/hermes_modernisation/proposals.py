@@ -60,9 +60,26 @@ FILES = {
     "deno.lock",
     "flake.nix",
     "flake.lock",
+    # Additional dependency manifests and lockfiles.  These pin resolved
+    # dependency sets exactly like the entries above, so a proposal must not be
+    # able to rewrite them.
+    "constraints.txt",
+    "environment.yml",
+    "environment.yaml",
+    "conda.yaml",
+    "packages.lock.json",
+    "Podfile.lock",
+    "mix.lock",
+    "pubspec.lock",
+    "renv.lock",
+    "gradle.lockfile",
 }
 BUILD_PREFIXES = ("Dockerfile.", "docker-compose.")
-REQUIREMENTS_FILE = re.compile(r"requirements(?:[._-][^/]+)?\.(?:txt|in)\Z")
+# Both naming conventions are the same manifest class: pip reads
+# ``dev-requirements.txt`` exactly like ``requirements-dev.txt``.
+REQUIREMENTS_FILE = re.compile(
+    r"(?:[^/]+-)?requirements(?:[._-][^/]+)?\.(?:txt|in)\Z"
+)
 FILES_LOWER = {item.lower() for item in FILES}
 
 

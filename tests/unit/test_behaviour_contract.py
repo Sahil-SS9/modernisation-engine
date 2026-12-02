@@ -203,6 +203,14 @@ def test_rehashed_unknown_fields_cannot_bypass_protected_contract_readback(tmp_p
         "requirements_prod.txt",
         "requirements/dev.txt",
         "bun.lock",
+        "dev-requirements.txt",
+        "test-requirements.txt",
+        "constraints.txt",
+        "environment.yml",
+        "conda.yaml",
+        "Podfile.lock",
+        "mix.lock",
+        "packages.lock.json",
     ],
 )
 def test_dependency_manifest_variants_cannot_be_candidate_outputs(tmp_path, path):
