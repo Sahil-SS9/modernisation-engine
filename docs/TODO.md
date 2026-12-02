@@ -1,8 +1,35 @@
 # Remaining work — Modernisation Engine
 
-Current state (2 December 2026): **v0.0.4 — REAL-PROJECT TRIAL PASSED — TYPESCRIPT/JS NOW READ — ENGINE EXECUTION STILL NOT AVAILABLE (OWNER DECISION NEEDED).** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline and refuses downgrades; TS/JS are inventoried lexically. The gated execution flow is blocked on a trust chain, not on code. Points 1–3 are built and independently reviewed (seven rounds, closing PASS WITH NOTES). Point 4 remains HOLD. Catalogue re-pin tracks the release as `NousResearch/hermes-agent#162965`.
+Current state (2 December 2026): **v0.0.5 — TRUST ROOT BUILT AND ACCEPTED — EXECUTION NOW BLOCKED ONLY ON TWO DOCUMENTS.** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline and refuses downgrades; TS/JS are inventoried lexically; and an operator identity, configuration and grant signer now exist and are accepted by the engine's own policy. With that configuration present, `build` reports `Authentic owner review required` and `prepare` reports `No protected behaviour contract registered` — which are the correct next gates, not missing code.
 
 Historical state: **PARTIAL / ACTIVE points 1–3 BUILD** (owner instruction 20 October 2026). The owner-approved real v5 trial is COMPLETE; the full engine is not. STOP before point 4 final review/release; per-change correctness tests remain mandatory. Requirements: [updated plan](PLAN.md); pickup: [handoff](HANDOFF.md). Historical v5 producing baseline: `c343e0bbb26f613571dd03602321b74b08b4ecf2` (the older `b914c6d` is historical). The active build below changes executable code and has its own source-bound receipts.
+
+## Operator trust root — 2 December 2026 (v0.0.5)
+
+Owner delegated the open decision. **Decision taken: a local offline key on this
+machine.** Rationale: one operator, one rig; a second host adds friction without a real
+security boundary. The protections that actually matter are enforced instead — the key
+is `0600`, refuses overwrite, is rejected on read if permissions loosen, never enters
+the repository, never enters a container mount, and every grant is version 1,
+`max_uses: 1`, expiring.
+
+Built in `operator_keys.py` (operator tooling; deliberately absent from the plugin's
+tool surface — the engine still contains no sign operation): identity generation,
+config writer, and canonical grant signing.
+
+Evidence: configuration accepted by the engine's own `OperatorPolicy`; signature
+round-trip through `ExternalAuthority` with reuse, wrong-key, tampered-operation and
+expired-grant refusals (10 tests). Image reference verified addressable by Docker.
+
+**State after the change:** `build` now reports `Authentic owner review required before
+this operation`, and `prepare` reports `No protected behaviour contract registered`.
+Those are the next two gates, and both are documents, not code:
+
+1. Author and register the protected behaviour contract (`contract` action).
+2. Produce the owner review decision and sign it, then prepare the baseline attempt,
+   sign that exact operation, `run`, and `compare`.
+
+Gate: **651 passed, 0 failed**, ruff clean, validator `ok:true`.
 
 ## Owner-ordered follow-up — 2 December 2026 (v0.0.4)
 

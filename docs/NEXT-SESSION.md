@@ -1,7 +1,21 @@
 # Current execution / interruption pickup
 
-**Pickup, 2 December 2026 (latest) — v0.0.4: real-project trial, TS/JS, execution
-still refused.**
+**Pickup, 2 December 2026 (latest) — v0.0.5: trust root built; two documents left.**
+
+Owner delegated the trust-root decision and it is now taken and implemented: a local
+offline key at `~/modernisation-operator` (`0700` dir, `0600` key), a configuration the
+engine accepts, and a canonical grant signer. Gate: **651 passed, 0 failed**.
+
+Execution is no longer blocked on infrastructure. It is blocked on two documents:
+
+1. register the protected behaviour contract (`contract` action, then `build`);
+2. sign the owner review decision, `prepare` the baseline, sign that exact operation,
+   `run`, then `compare`.
+
+Do not invent either document from the engine's own output: the whole point is that the
+owner authors them.
+
+---
 
 Done and gated: the adapter now reads `pyproject.toml`, never proposes a downgrade,
 and `jslex.py` inventories TypeScript/JavaScript lexically (unsupported files on the

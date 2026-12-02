@@ -103,6 +103,41 @@ The rules it will not break:
 Enrolling it into a full migration still needs the trusted operator
 configuration and a reviewed behaviour contract; that part has not changed.
 
+## Operator trust root
+
+Execution is gated by an external operator, not by a model. The engine only ever
+verifies public keys; the signing half lives in `hermes_modernisation.operator_keys`
+and is never exposed through the plugin's tool surface.
+
+Owner decision (2 December 2026): **a local offline key on this machine**, not a
+second host. For a single-operator rig a separate machine adds friction without a real
+boundary; the protections that matter are that the private key never enters the source
+tree, never enters a container mount, and that no grant can be replayed.
+
+```sh
+OP=~/modernisation-operator           # 0700, outside .hermes/.ssh/.aws/.config/.local
+mkdir -p "$OP/workspace" && chmod 700 "$OP" "$OP/workspace"
+
+python -m hermes_modernisation.operator_keys generate --key "$OP/identity.key"
+python -m hermes_modernisation.operator_keys config \
+  --path "$OP/operator.json" --workspace "$OP/workspace" \
+  --public-key "<token from generate>" \
+  --image "registry/name@sha256:<64 hex>"
+python -m hermes_modernisation.operator_keys sign \
+  --key "$OP/identity.key" --operation operation.json --out grant.json --ttl 300
+```
+
+Rules the tooling enforces: the key file is created `0600` and refuses overwrite; the
+key directory must already be owner-only; a loose key is rejected on read; the granted
+operation is signed canonically, so a grant either matches that exact operation or does
+not verify; grants are version 1, `max_uses: 1`, and expire.
+
+Verified on this machine: identity generated, configuration accepted by the engine's own
+`OperatorPolicy`, and a real signature round-trip through `ExternalAuthority` (10 tests).
+With that configuration present the engine no longer refuses for lack of an operator — it
+now asks for the two documents it is supposed to ask for: an authentic owner review and a
+registered protected behaviour contract.
+
 ## Safety model
 
 - Assessment never imports or executes repository code.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hermes-modernisation-engine"
-version = "0.0.4"
+version = "0.0.5"
 description = "Source assessment and migration evidence engine — unreleased engineering preview"
 requires-python = ">=3.11,<3.15"
 readme = "README.md"
