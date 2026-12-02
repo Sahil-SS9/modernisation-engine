@@ -75,12 +75,41 @@ FILES = {
     "gradle.lockfile",
 }
 BUILD_PREFIXES = ("Dockerfile.", "docker-compose.")
-# Both naming conventions are the same manifest class: pip reads
-# ``dev-requirements.txt`` exactly like ``requirements-dev.txt``.
-REQUIREMENTS_FILE = re.compile(
-    r"(?:[^/]+-)?requirements(?:[._-][^/]+)?\.(?:txt|in)\Z"
+# A name list cannot cover a manifest *class*: the same requirements file is
+# written requirements-dev.txt, dev-requirements.txt and requirements_dev.txt,
+# and every ecosystem names its lockfile differently.  Match families instead.
+MANIFEST_PATTERNS = (
+    # requirements/constraints in any prefix-separator style, .txt or .in only
+    re.compile(
+        r"(?:[^/]*[-_.])?(?:requirements|constraints)(?:[._-][^/]+)?\.(?:txt|in)\Z"
+    ),
+    # conda environment declarations
+    re.compile(r"(?:environment|conda)[^/]*\.ya?ml\Z"),
+    # lockfile suffix families
+    re.compile(r"[^/]*\.lock\Z"),
+    re.compile(r"[^/]*\.lockfile\Z"),
+    re.compile(r"[^/]*(?:[-_.])lock\.json\Z"),
 )
-FILES_LOWER = {item.lower() for item in FILES}
+# Declaration manifests that share no suffix family.
+DECLARATION_FILES = {
+    "conanfile.txt",
+    "conanfile.py",
+    "vcpkg.json",
+    "package.swift",
+    "directory.packages.props",
+    "packages.config",
+    "pubspec.yaml",
+    "podfile",
+    "mix.exs",
+    "stack.yaml",
+    "cabal.project",
+    "cabal.project.freeze",
+    "libs.versions.toml",
+    "npm-shrinkwrap.json",
+    "poetry.toml",
+    "uv.toml",
+}
+FILES_LOWER = {item.lower() for item in FILES} | DECLARATION_FILES
 
 
 def _dependency_manifest(parts):
@@ -90,7 +119,7 @@ def _dependency_manifest(parts):
     name = parts[-1].lower()
     if name in FILES_LOWER:
         return True
-    if REQUIREMENTS_FILE.fullmatch(name):
+    if any(pattern.fullmatch(name) for pattern in MANIFEST_PATTERNS):
         return True
     return (
         len(parts) > 1

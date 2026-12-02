@@ -211,6 +211,16 @@ def test_rehashed_unknown_fields_cannot_bypass_protected_contract_readback(tmp_p
         "Podfile.lock",
         "mix.lock",
         "packages.lock.json",
+        "requirements_test.txt",
+        "test_requirements.in",
+        "constraints-dev.txt",
+        "conda.yml",
+        "npm-shrinkwrap.json",
+        "Package.swift",
+        "conanfile.txt",
+        "Podfile",
+        "pubspec.yaml",
+        "mix.exs",
     ],
 )
 def test_dependency_manifest_variants_cannot_be_candidate_outputs(tmp_path, path):

@@ -123,6 +123,27 @@ def _dependency_proposal(repo, path):
         "pubspec.lock",
         "renv.lock",
         "gradle.lockfile",
+        # Separator variants: the same manifest written with "_" or "." instead
+        # of "-" must not slip through the class.
+        "requirements_test.txt",
+        "test_requirements.in",
+        "constraints-dev.txt",
+        # conda/property-name variants
+        "conda.yml",
+        "environment-prod.yml",
+        # Lockfile suffix families and declaration siblings.
+        "npm-shrinkwrap.json",
+        "Directory.Packages.props",
+        "Package.swift",
+        "conanfile.txt",
+        "vcpkg.json",
+        "stack.yaml",
+        "cabal.project.freeze",
+        "Podfile",
+        "pubspec.yaml",
+        "mix.exs",
+        "packages.config",
+        "libs.versions.toml",
     ],
 )
 def test_dependency_manifest_variants_are_refused_even_when_allowlisted(
