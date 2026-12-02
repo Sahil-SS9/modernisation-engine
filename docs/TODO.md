@@ -425,3 +425,32 @@ sandbox refuses to mount), and all work happened on frozen copies.
 
 **Next link:** a proposal → `migration` review → `build` → candidate `prepare`/`run` →
 `compare`. Nothing has been proposed or built yet.
+
+## End-to-end proof: a silent regression was caught
+
+Job `5697906a` ran the complete chain on one engine build, with no edits in between:
+
+| step | result |
+|---|---|
+| contract reviewed | `BASELINE_AUTHORITY_REQUIRED` |
+| baseline | **15/15 passed** |
+| proposal | `PLAN_REVIEW_REQUIRED` (one file, `agent_peer/codec.py`) |
+| migration reviewed | `MIGRATION_APPROVED` |
+| candidate built and run | **14/15** — `boundary-ceiling-accept` failed |
+| comparison | **NOT_PROVEN**, 14/15 identical, one named difference |
+
+The proposal was a plausible no-op refactor carrying a one-character change:
+`if len(body) > MAX_FRAME_BYTES:` became `if len(body) >= MAX_FRAME_BYTES:`.
+
+Behaviour is identical for every payload except one of exactly 65,536 bytes, which the
+original accepts and the candidate rejects. The contract case added after the independent
+review caught it; the original 12-case contract would have passed this candidate.
+
+`missing_evidence` still includes "Reviewed rule adequacy and behavioural mutation
+controls are not yet accepted". That is the separate `rule_review` lane, not the
+mutation above: a clean candidate would also read NOT_PROVEN until rule adequacy is
+reviewed. The difference is reported per case, so the specific failure is visible
+regardless.
+
+The source repository was never modified: the candidate is an engine-owned copy under the
+operator workspace.
