@@ -45,10 +45,10 @@ longer exists, and is **not** independently reproduced here.
 Pinned toolchain from `scripts/checks.sh` (pytest 9.1.1, ruff 0.15.10,
 cryptography 50.0.1, setuptools 83.0.0) in a fresh venv, host Python 3.14.7:
 
-| Run | Before fixes (`fa35d96`) | After fixes (`2406765`) |
+| Run | Before fixes (`fa35d96`) | After fixes (`841d4a2`) |
 |---|---|---|
-| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 516 passed, 2 skipped |
-| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 514 passed, 2 skipped |
+| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 562 passed, 2 skipped |
+| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 560 passed, 2 skipped |
 | `ruff check src tests scripts __init__.py` | pass | pass |
 
 The failure set is identical before and after and is entirely environmental:
@@ -81,21 +81,36 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
    `forbidden_edit`, so they close together.
    `requirements/prod.txt.bak` remains allowed deliberately: pip does not read
    it, so it is not a manifest.
-   **Resolved structurally in `2406765`.** Three review rounds each found more
-   names, because a deny-list cannot cover a class: every ecosystem names its
-   lockfile differently and a vendor-specific manifest is unbounded. The policy
-   is now default-deny — a path is editable only when it is a reviewed kind of
-   source file (code, templates and styles, prose), so `Project.toml`,
-   `Manifest.toml`, `build.sbt`, `ivy.xml`, `packages.config`, `Cartfile` and
-   anything else unrecognised is refused for not being editable rather than
-   trusted for being unlisted. Two bounded carve-outs keep intent exact: source
-   extensions that actually define a build or dependency set (`setup.py`,
-   `conftest.py`, `conanfile.py`/`.txt`, `Package.swift`, `mix.exs`,
-   webpack/vite/rollup configs, `Rakefile`, `SConstruct`), and the pip `.txt`
-   families including any `.txt` beneath a `requirements/` directory.
-   Deliberate consequence: proposals can no longer edit configuration or data
-   formats (`.json`, `.toml`, `.yaml`, `.xml`, `.ini`, `.cfg`). Sanctioned
-   metadata edits belong to the reviewed recipe lane and its preimage checks.
+   **Structurally strengthened in `2406765`, corrected in `841d4a2`.** Three
+   review rounds each found more names, because a deny-list cannot cover a
+   class. The policy is now default-deny: a path is editable only when it is a
+   reviewed kind of source file. `Project.toml`, `Manifest.toml`, `build.sbt`,
+   `ivy.xml`, `packages.config` and `Cartfile` are refused for not being
+   editable rather than trusted for being unlisted.
+   A fourth review round showed that turning the list around does not finish the
+   job on its own, in both directions, and `841d4a2` corrects both:
+   - build and dependency declarations that use an allowlisted extension were
+     still editable — `CMakeLists.txt`, `meson_options.txt`, Bundler's
+     `gems.rb`, versioned `Package@swift-5.9.swift`, sbt `project/*.scala`, and
+     every tool config written as a module (`*.config.mjs`/`.cjs`/`.js`/`.ts`);
+   - the first allowlist wrongly refused ordinary source in many languages
+     (Zig, Nim, OCaml, Clojure, F#, CUDA, Cython, Solidity, Fortran, Groovy, VB,
+     assembly, `.mts`/`.cts`, and the template families).
+   Deliberate consequence: proposals cannot edit configuration or data formats
+   (`.json`, `.toml`, `.yaml`, `.xml`, `.ini`, `.cfg`). Sanctioned metadata
+   edits belong to the reviewed recipe lane and its preimage checks.
+   Residual limits, stated rather than hidden. Path policy cannot prove
+   completeness, because some ecosystems declare their dependency set inside
+   source files; those are handled by bounded path patterns, so a novel one can
+   still pass. Plain `.txt` dependency lists act as manifests only when a
+   command references them with `-r`, which a path cannot reveal. Extensionless
+   scripts stay refused, since that is where `Makefile`, `Dockerfile` and
+   `Gemfile` live. Homoglyph names (`requırements.txt`) are accepted, but pip
+   matches the literal name, so they are not functional manifests.
+   The load-bearing defence against a dependency change is therefore layered:
+   this fence, the recipe lane's exact-once preimage checks, and verifying the
+   candidate in the sandbox rather than trusting that the edit set looked
+   correct.
 2. **R2-P2 verified (no change).** An ordinary `src/requirements.py` is not
    rejected. Verified independently against the real policy function, together
    with `requirements.py`, `app/requirements_engine.py`,
