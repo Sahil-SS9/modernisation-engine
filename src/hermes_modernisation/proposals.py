@@ -28,112 +28,63 @@ PROTECTED = {
     "schemas",
     ".github",
 }
-FILES = {
-    "pyproject.toml",
-    "uv.lock",
-    "package.json",
-    "package-lock.json",
-    "setup.py",
-    "setup.cfg",
-    "conftest.py",
-    "oracle.json",
-    "Dockerfile",
-    "Makefile",
-    "Pipfile",
-    "Pipfile.lock",
-    "poetry.lock",
-    "Cargo.toml",
-    "Cargo.lock",
-    "go.mod",
-    "go.sum",
-    "Gemfile",
-    "Gemfile.lock",
-    "pom.xml",
-    "build.gradle",
-    "build.gradle.kts",
-    "composer.json",
-    "composer.lock",
-    "yarn.lock",
-    "pnpm-lock.yaml",
-    "bun.lock",
-    "bun.lockb",
-    "deno.lock",
-    "flake.nix",
-    "flake.lock",
-    # Additional dependency manifests and lockfiles.  These pin resolved
-    # dependency sets exactly like the entries above, so a proposal must not be
-    # able to rewrite them.
-    "constraints.txt",
-    "environment.yml",
-    "environment.yaml",
-    "conda.yaml",
-    "packages.lock.json",
-    "Podfile.lock",
-    "mix.lock",
-    "pubspec.lock",
-    "renv.lock",
-    "gradle.lockfile",
+# Default-deny.  A path may be changed only when it is a reviewed *kind* of
+# source file.  A name-based deny-list can never close the manifest class: every
+# ecosystem names its lockfile differently and a vendor-specific manifest always
+# slips through.  Allow-listing the editable kinds inverts that: an unrecognised
+# file is refused rather than trusted.
+EDITABLE_EXTENSIONS = {
+    # source code
+    ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx",
+    ".vue", ".svelte", ".rb", ".go", ".rs", ".java", ".kt", ".scala",
+    ".cs", ".php", ".c", ".h", ".cc", ".cxx", ".cpp", ".hpp", ".m", ".mm",
+    ".swift", ".dart", ".ex", ".exs", ".erl", ".hrl", ".hs", ".lhs",
+    ".lua", ".pl", ".pm", ".r", ".jl", ".sql", ".sh", ".bash", ".zsh",
+    ".fish", ".ps1",
+    # templates, styles and markup
+    ".html", ".htm", ".css", ".scss", ".sass", ".less", ".svg",
+    # prose
+    ".md", ".mdx", ".rst", ".adoc", ".txt",
 }
-BUILD_PREFIXES = ("Dockerfile.", "docker-compose.")
-# A name list cannot cover a manifest *class*: the same requirements file is
-# written requirements-dev.txt, dev-requirements.txt and requirements_dev.txt,
-# and every ecosystem names its lockfile differently.  Match families instead.
-MANIFEST_PATTERNS = (
-    # requirements/constraints in any prefix-separator style, .txt or .in only
-    re.compile(
-        r"(?:[^/]*[-_.])?(?:requirements|constraints)(?:[._-][^/]+)?\.(?:txt|in)\Z"
-    ),
-    # conda environment declarations.  Allow a prefix (``dev-environment.yml``)
-    # and a separator suffix, but never a word that merely starts with
-    # "environment" or "conda" (``environmental.yml``, ``conda_utils.py``).
-    re.compile(r"(?:[^/]*[-_.])?(?:environment|conda)(?:[-_.][^/]*)?\.ya?ml\Z"),
-    # lockfile suffix families
-    re.compile(r"[^/]*\.lock\Z"),
-    re.compile(r"[^/]*\.lockfile\Z"),
-    re.compile(r"[^/]*(?:[-_.])lock\.json\Z"),
-    # Swift Package.resolved / Carthage Cartfile.resolved pins
-    re.compile(r"[^/]*\.resolved\Z"),
+# ``.txt`` is an ordinary data kind; the only dependency manifests that use it
+# are the pip requirements/constraints families, so carve those out by name.
+MANIFEST_TXT_PATTERN = re.compile(
+    r"(?:[^/]*[-_.])?(?:requirements|constraints)(?:[._-][^/]+)?\.txt\Z"
 )
-# Declaration manifests that share no suffix family.
-DECLARATION_FILES = {
-    "conanfile.txt",
+# Files whose extension looks like source but which define a project's build or
+# dependency set.  Keep this list explicit and small; it is a carve-out, not the
+# policy.
+MANIFEST_SOURCE_NAMES = {
+    "setup.py",
+    "conftest.py",
     "conanfile.py",
-    "vcpkg.json",
+    "conanfile.txt",
     "package.swift",
-    "directory.packages.props",
-    "packages.config",
-    "pubspec.yaml",
-    "podfile",
     "mix.exs",
-    "stack.yaml",
-    "cabal.project",
-    "cabal.project.freeze",
-    "libs.versions.toml",
-    "npm-shrinkwrap.json",
-    "poetry.toml",
-    "uv.toml",
-    "manifest.toml",
-    "build.sbt",
-    "ivy.xml",
-    "cartfile",
+    "rakefile",
+    "sconstruct",
+    "sconscript",
+    "gulpfile.js",
+    "gruntfile.js",
+    "webpack.config.js",
+    "webpack.config.ts",
+    "vite.config.js",
+    "vite.config.ts",
+    "rollup.config.js",
+    "rollup.config.ts",
 }
-FILES_LOWER = {item.lower() for item in FILES} | DECLARATION_FILES
 
 
-def _dependency_manifest(parts):
-    """Recognise dependency manifests without matching ordinary source modules."""
-    if not parts:
-        return False
-    name = parts[-1].lower()
-    if name in FILES_LOWER:
-        return True
-    if any(pattern.fullmatch(name) for pattern in MANIFEST_PATTERNS):
-        return True
-    return (
-        len(parts) > 1
-        and any(part.lower() == "requirements" for part in parts[:-1])
-        and name.endswith((".txt", ".in"))
-    )
+def _editable_kind(name):
+    """Return why a file name is not an editable source kind, or None."""
+    lower = name.lower()
+    if lower in MANIFEST_SOURCE_NAMES:
+        return "dependency, build or test manifest"
+    if MANIFEST_TXT_PATTERN.fullmatch(lower):
+        return "dependency, build or test manifest"
+    if Path(lower).suffix not in EDITABLE_EXTENSIONS:
+        return "not an editable source file"
+    return None
 
 
 def forbidden_edit(path):
@@ -144,7 +95,13 @@ def forbidden_edit(path):
         return "protected directory"
     if any(part.startswith(".") for part in parts):
         return "hidden path"
-    if _dependency_manifest(parts) or name.startswith(BUILD_PREFIXES):
+    kind = _editable_kind(name)
+    if kind is not None:
+        return kind
+    # A pip requirements tree: any .txt beneath a "requirements" directory.
+    if name.lower().endswith(".txt") and any(
+        part.lower() == "requirements" for part in parts[:-1]
+    ):
         return "dependency, build or test manifest"
     if name.startswith("test_"):
         return "test file"

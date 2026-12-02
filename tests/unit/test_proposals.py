@@ -170,13 +170,65 @@ def test_dependency_manifest_variants_are_refused_even_when_allowlisted(
     [
         "environmental.yml",
         "environments.yml",
+    ],
+)
+def test_environment_named_paths_are_refused_for_the_right_reason(path):
+    # Not refusable as a "conda environment manifest" — refused because .yml is
+    # not an editable source kind under the default-deny policy.
+    assert forbidden_edit(path) == "not an editable source file"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
         "docs/environment.md",
         "src/environmental.py",
         "src/conda_utils.py",
+        "src/app.py",
+        "docs/guide.md",
+        "web/index.html",
+        "src/styles.css",
+        "module.py",
     ],
 )
-def test_environment_named_source_and_config_paths_are_not_manifests(path):
+def test_source_and_prose_paths_remain_editable(path):
     assert forbidden_edit(path) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # Project/build manifests that would pass an extension-only allowlist.
+        "conftest.py",
+        "setup.py",
+        "Package.swift",
+        "mix.exs",
+        "webpack.config.js",
+    ],
+)
+def test_manifest_source_names_are_refused_as_manifests(path):
+    assert forbidden_edit(path) == "dependency, build or test manifest"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        # Unknown manifests and configuration formats: default-deny.
+        "Project.toml",
+        "Manifest.toml",
+        "build.sbt",
+        "ivy.xml",
+        "packages.config",
+        "Cartfile",
+        "config/settings.yaml",
+        "app/data.json",
+        "ci/gitlab-ci.yml",
+        "data/seed.csv",
+        "assets/logo.png",
+    ],
+)
+def test_default_deny_refuses_non_source_kinds(path):
+    assert forbidden_edit(path) == "not an editable source file"
 
 
 def test_ordinary_requirements_module_is_not_a_dependency_manifest(tmp_path):
