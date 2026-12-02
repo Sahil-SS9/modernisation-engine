@@ -34,20 +34,21 @@ Rebuilding the image would produce a third, unapproved identity from a base
 image that is also gone, so it was not attempted. **No test count in this
 record is a canonical-gate result.**
 
-The last recorded gate on this exact tree is the implementer's own
-`hermes-verify-license-final-20261021.json` (463 passed, 0 failed, lint and
-validator pass). It is self-produced, bound to an image that no longer exists,
-and is **not** independently reproduced here.
+The recorded gate on the predecessor code commit `8393603` is the implementer's
+own `hermes-verify-license-final-20261021.json` (463 passed, 0 failed, lint and
+validator pass). It covers that tree, not this one: later docs/plugin-manifest
+commits changed HEAD after it. It is self-produced, bound to an image that no
+longer exists, and is **not** independently reproduced here.
 
 ## Substitute isolation actually run
 
 Pinned toolchain from `scripts/checks.sh` (pytest 9.1.1, ruff 0.15.10,
 cryptography 50.0.1, setuptools 83.0.0) in a fresh venv, host Python 3.14.7:
 
-| Run | Before fixes | After fixes |
+| Run | Before fixes (`fa35d96`) | After fixes (`61ccacb`) |
 |---|---|---|
-| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 457 passed, 2 skipped |
-| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 455 passed, 2 skipped |
+| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 484 passed, 2 skipped |
+| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 482 passed, 2 skipped |
 | `ruff check src tests scripts __init__.py` | pass | pass |
 
 The failure set is identical before and after and is entirely environmental:
@@ -59,16 +60,27 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
 
 ## Findings
 
-1. **R2-P1 residual — dependency manifests (FIXED, `ae53874`).** The named
-   case was closed, but the policy still accepted the equally common suffix form
-   `dev-requirements.txt` / `test-requirements.txt`, plus pip
-   `constraints.txt`, conda `environment.yml` / `environment.yaml` /
-   `conda.yaml`, and the `packages.lock.json`, `Podfile.lock`, `mix.lock`,
-   `pubspec.lock`, `renv.lock` and `gradle.lockfile` lockfiles. A proposal could
-   rewrite a resolved dependency set through any of them. Fixed in the shared
-   `forbidden_edit` policy, so both the proposal and contract lanes close
-   together. `requirements/prod.txt.bak` remains allowed deliberately: pip does
-   not read it, so it is not a manifest.
+1. **R2-P1 residual — dependency manifests (FIXED across `ae53874`, `61ccacb`).**
+   The named case was closed by `ae53874`, but an independent review showed a
+   name list cannot close the *class*. `ae53874` covered
+   `dev-requirements.txt` / `test-requirements.txt`, pip `constraints.txt`,
+   conda `environment.yml` / `environment.yaml` / `conda.yaml`, and the
+   `packages.lock.json`, `Podfile.lock`, `mix.lock`, `pubspec.lock`, `renv.lock`
+   and `gradle.lockfile` lockfiles; separator variants and declaration siblings
+   still passed. `61ccacb` replaces the name list with family matching:
+   requirements/constraints in any prefix-separator style (`.txt`/`.in`), conda
+   environment declarations, the `.lock` / `.lockfile` / `*lock.json` suffix
+   families, and explicit declaration manifests (`Package.swift`,
+   `conanfile.txt`, `vcpkg.json`, `Podfile`, `pubspec.yaml`, `mix.exs`,
+   `packages.config`, `Directory.Packages.props`, `stack.yaml`,
+   `cabal.project.freeze`, `libs.versions.toml`, `npm-shrinkwrap.json`). Both
+   lanes share `forbidden_edit`, so they close together.
+   `requirements/prod.txt.bak` remains allowed deliberately: pip does not read
+   it, so it is not a manifest.
+   Residual risk, stated rather than hidden: this is still a deny-list. A
+   manifest whose name matches no family (an unusual vendor-specific name) is
+   accepted. Inverting to a source-file allowlist is the structural fix and is
+   not attempted here.
 2. **R2-P2 verified (no change).** An ordinary `src/requirements.py` is not
    rejected. Verified independently against the real policy function, together
    with `requirements.py`, `app/requirements_engine.py`,
@@ -84,9 +96,11 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
    because `register_command` legitimately skips a surface reserved by a
    built-in command; `register_cli_command` never returns `None`.
 
-Both fixes were witnessed RED before GREEN: the dependency parameters fail on
-the pre-fix tree (20 cases across both lanes) and the registration test fails
-against the pre-fix adapter (1 case), then all pass.
+Each change was witnessed RED before GREEN. `ae53874`: 20 dependency parameters
+across both lanes plus 1 registration case failed on the pre-fix tree.
+`61ccacb`: 23 separator/declaration variants still passed after `ae53874`, then
+all 104 changed-area tests pass. `f9aff79`: the registration test fails against
+the `ebc019a` adapter and passes after the fix.
 
 ## Live-host validator caveat
 
@@ -97,8 +111,11 @@ same value a real host uses to signal a refused registration. The approved
 validator in `control/validator-fix/plugin_validate.py` returns a
 `RecordingRegistration` handle instead — that is the carried validator repair —
 and the strict adapter passed validate `ok: true` under it at the gated commit
-`8393603`. Real plugin loads on an unpatched host are unaffected, because the
-live `PluginContext.register_tool` returns real handles.
+`8393603`. A real `PluginContext.register_tool` returns real handles, so
+ordinary loads on an unpatched host are unaffected. What changes is the failure
+mode: a real tool collision now aborts the whole load instead of loading a
+partial surface. That is the intended fail-closed behaviour and matches the
+gated commit.
 
 ## Not proven
 
