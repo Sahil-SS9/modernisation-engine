@@ -1,5 +1,36 @@
 # Current execution / interruption pickup
 
+**Pickup, 2 December 2026 — v0.0.2 released, gate green, no code work in flight.**
+
+State: public `build/phase0` carries v0.0.2; the canonical gate passes in the
+rebuilt sandbox (608 passed, ruff clean, validator `ok:true`, exit 0 — image
+`sha256:c8c75713…`, recipe committed at `docker/gate.Dockerfile`). Independent
+review closed **PASS WITH NOTES** after seven rounds; the notes are inherent
+limits of a path-based policy, not open defects. Catalogue re-pin is submitted as
+`NousResearch/hermes-agent#162965` and waits on upstream maintainers.
+
+A real-project trial (disposable copy of `hermes-walkie-talkie`) established that
+the engine **assesses and plans but cannot upgrade**: `plan` returns zero planned
+differences, and `build`/`prepare` refuse with `EXECUTION_UNAVAILABLE: trusted
+operator configuration required` and `No protected behaviour contract
+registered`. No model call was made (the job's model policy is disabled and its
+budget zero). Full record in [TODO.md](TODO.md).
+
+**Next action is an owner decision, not an implementation task.** Do not start
+building either of these without the owner choosing:
+
+1. Execution availability (trusted operator configuration + contract authoring) —
+   the actual blocker on real use.
+2. Non-Python parsing — TypeScript/JavaScript currently land in
+   `unsupported_paths`.
+
+Owner decisions already made and standing: dependency-resolution/lockfile work is
+deferred and stays "won't touch" scope; point 4's held-out release campaign is
+still HOLD; no live profile install, deploy or publish beyond the v0.0.2 release
+and its catalogue re-pin.
+
+---
+
 Owner instruction, 20 October 2026: work through points 1–3 directly, confirm their acceptance, and STOP before point 4's separate final review/release phase. BUILD and private checkpoint/push are authorised; this is not blanket real-project execution, paid/model egress, INSTALL, DEPLOY or PUBLISH approval.
 
 Pickup update, 20 October 2026 (session local-60f68b8b): `.hermes/environment.json` registers the unchanged approved rootless development gate as the project's official Hermes verify recipe; native `hermes verify` runs all/lint/validate and records a genuine full pass in the evidence ledger (receipts `control/evidence/development-{all-1792538871636503700,lint-1792538872193948258,validate-1792538879311285218}.json` — this closes only repo-local verify recognition, unrelated out-of-tree helpers excluded). Then the BusinessRule v1 candidate header slice landed: strict versioned rule objects, sealed-page read revalidation, legacy boundary and data-only `business-rule-v1` schema through Engine/native CLI/tool/slash; full gate 306/0/0/0, lint, warning-free validator (`business-rule-contract.json` + `business-rule-source-manifest.json`).

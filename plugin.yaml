@@ -2,7 +2,7 @@ name: modernisation-engine
 version: 0.0.2
 manifest_version: 2
 kind: standalone
-description: Source-read-only assessment and migration evidence preview; execution gated.
+description: Assesses a repository and drafts a migration plan. Read-only; does not perform upgrades yet.
 author: Sahil Saghir (owner); authored by KENSEI
 license: Apache-2.0
 homepage: https://github.com/Sahil-SS9/modernisation-engine

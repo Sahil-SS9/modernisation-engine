@@ -1,6 +1,53 @@
 # Remaining work — Modernisation Engine
 
-Current state: **PARTIAL / ACTIVE points 1–3 BUILD** (owner instruction 20 October 2026). The owner-approved real v5 trial is COMPLETE; the full engine is not. STOP before point 4 final review/release; per-change correctness tests remain mandatory. Requirements: [updated plan](PLAN.md); pickup: [handoff](HANDOFF.md). Historical v5 producing baseline: `c343e0bbb26f613571dd03602321b74b08b4ecf2` (the older `b914c6d` is historical). The active build below changes executable code and has its own source-bound receipts.
+Current state (2 December 2026): **v0.0.2 RELEASED — CANONICAL GATE GREEN — EXECUTION NOT BUILT.** The engine assesses and plans on real repositories but cannot perform a migration; see the trial below. Points 1–3 are built and independently reviewed (seven rounds, closing PASS WITH NOTES). Point 4 remains HOLD. Catalogue re-pin for v0.0.2 is submitted as `NousResearch/hermes-agent#162965`. Dependency-resolution/lockfile work is owner-deferred, not pending.
+
+Historical state: **PARTIAL / ACTIVE points 1–3 BUILD** (owner instruction 20 October 2026). The owner-approved real v5 trial is COMPLETE; the full engine is not. STOP before point 4 final review/release; per-change correctness tests remain mandatory. Requirements: [updated plan](PLAN.md); pickup: [handoff](HANDOFF.md). Historical v5 producing baseline: `c343e0bbb26f613571dd03602321b74b08b4ecf2` (the older `b914c6d` is historical). The active build below changes executable code and has its own source-bound receipts.
+
+## Real-project trial — 2 December 2026
+
+First run against a real application rather than an owned fixture: a disposable
+copy of `hermes-walkie-talkie` (249 files, 2.19 MB, Python + TypeScript +
+JavaScript, source digest `64d462a4…`).
+
+**Result: assesses and plans correctly; does not upgrade.** `assess` produced a
+complete inventory (2,139 symbols, 1,552 dependencies, 1,653 rules) with
+`verdict: NOT_PROVEN` and four disclosed unknowns. `plan` returned six process
+steps with **zero planned differences and zero allowed candidate paths**. Both
+`build` and `prepare` refused before touching anything:
+
+- `EXECUTION_UNAVAILABLE: trusted operator configuration required`
+- `No protected behaviour contract registered`
+
+Neither the source repository nor the copy changed. No model call was made; the
+job's own `model_policy` is `{enabled: false, egress_allowed: false, provider:
+null}` and its call budget is zero.
+
+**Confirmed gaps**
+
+1. Execution is unavailable: a trusted operator configuration does not exist and
+   none ships. This is the blocker on real use, ahead of every adapter item.
+2. Symbol parsing is Python-only. 22 TypeScript/JavaScript files were reported as
+   `unsupported_paths` on this project.
+
+**Owner decisions (same day)**
+
+- Do **not** build the lockfile/dependency-resolution lane next; keep it as
+  documented "won't touch" scope. The policy fence stays as shipped.
+- Do **not** build execution yet. Scope it separately before any code is written.
+- Correct the public wording so the listing does not imply upgrades are possible.
+
+**Documentation correction shipped:** README status, a new "What it does not do
+yet" section, a reordered roadmap led by execution availability, and the plugin
+description ("Read-only; does not perform upgrades yet").
+
+## Verification baseline — 2 December 2026
+
+The canonical gate runs again after the approved sandbox rebuild
+(`docs/evidence/gate-rebuild-20261202.md`): **608 passed, 0 failed**, ruff clean,
+validator `ok: true`, exit 0, under image
+`sha256:c8c75713cc1c7e4817bb1e3416ebf2b9d92a1c3cc1b1709b792862f855d9d697`. The 28
+host-lane failures are missing mounts, confirmed as zero inside the sandbox.
 
 ## Active build — 20 October 2026
 

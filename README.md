@@ -4,7 +4,7 @@
 
 Modernisation Engine is a controlled migration engine for existing repositories. It maps what a codebase does, turns the behaviour that must survive into a reviewable contract, prepares a separate candidate, and records reproducible old/new evidence before production code changes.
 
-**Status:** v0.1 public engineering build. The read-only assessment and evidence workflow is implemented and verified. Execution is an owner-gated deployment step: it runs only with trusted operator configuration and a fresh, exact owner grant.
+**Status:** v0.1 public engineering build. Assessment, contract review, planning and evidence reporting are implemented and verified. **This build does not perform upgrades.** Execution requires a trusted operator configuration — none ships with it — plus a fresh, exact owner grant, so a real migration cannot be run with this release.
 
 ## At a glance
 
@@ -39,6 +39,17 @@ The [architecture notes](docs/architecture.md) explain the flow and trust bounda
 - Record observed results and generate comparison and gap reports.
 - Drive the same engine through the Hermes CLI, Hermes tools, the `/modernise` slash surface and the standalone Python CLI.
 
+## What it does not do yet
+
+Checked against a real 249-file application, not a fixture:
+
+- **It does not upgrade anything.** The plan came back with zero planned differences and zero files it would allow itself to change, and both `build` and `prepare` refused: `EXECUTION_UNAVAILABLE: trusted operator configuration required` and `No protected behaviour contract registered`. That refusal is the design, but it does mean a real migration is not available in this release.
+- **It reads Python only.** TypeScript and JavaScript files are reported as `unsupported_paths` rather than analysed, so on a mixed codebase the inventory has a known blind spot.
+- **Dependency resolution is explicitly blocked.** There is no enrolled offline adapter or cache, so npm/pip/uv resolution refuses rather than pretending.
+- **The dependency graph is lexical.** Dynamic calls and imports are unverified, and the engine says so in every assessment instead of claiming a complete graph.
+
+If you need a tool that performs upgrades today, this is not it yet.
+
 ## Safety model
 
 - Assessment never imports or executes repository code.
@@ -72,10 +83,14 @@ Hermes exposes `assess`, `inventory`, `plan`, `status`, `contract`, `schema`, `r
 
 ## Roadmap
 
-- Broader upgrade, dependency-resolution, framework and module adapters.
-- Optional model orchestration, budgets and batch planning.
-- Signed narrow differences and mutation-qualified rule proof.
-- Expanded native, gateway and supported-platform qualification.
+Nothing below is in this release. Listed in the order the gaps actually block real use.
+
+1. **Execution availability** — a trusted operator configuration plus the contract-authoring flow. Until this exists, the engine assesses and plans but cannot migrate.
+2. **Non-Python parsing** — TypeScript/JavaScript today land in `unsupported_paths`.
+3. Broader upgrade, dependency-resolution, framework and module adapters.
+4. Optional model orchestration, budgets and batch planning.
+5. Signed narrow differences and mutation-qualified rule proof.
+6. Expanded native, gateway and supported-platform qualification.
 
 ## Verification
 
