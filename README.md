@@ -45,10 +45,48 @@ Checked against a real 249-file application, not a fixture:
 
 - **It does not upgrade anything.** The plan came back with zero planned differences and zero files it would allow itself to change, and both `build` and `prepare` refused: `EXECUTION_UNAVAILABLE: trusted operator configuration required` and `No protected behaviour contract registered`. That refusal is the design, but it does mean a real migration is not available in this release.
 - **It reads Python only.** TypeScript and JavaScript files are reported as `unsupported_paths` rather than analysed, so on a mixed codebase the inventory has a known blind spot.
-- **Dependency resolution is explicitly blocked.** There is no enrolled offline adapter or cache, so npm/pip/uv resolution refuses rather than pretending.
+- **Dependency resolution needs an operator-supplied wheelhouse.** An offline adapter now ships — see below — and can move pins to newer wheels already on disk, but nothing enrols it automatically, it handles direct requirements only, and the engine's gated execution flow still refuses until a trusted operator configuration exists.
 - **The dependency graph is lexical.** Dynamic calls and imports are unverified, and the engine says so in every assessment instead of claiming a complete graph.
 
 If you need a tool that performs upgrades today, this is not it yet.
+
+## Upgrading dependency pins offline
+
+`hermes_modernisation.adapters.wheelhouse` fills the dependency seam. It resolves
+against wheels already on disk and emits exact literal pin edits, so it needs no
+network, no credentials and no model:
+
+```sh
+python -m hermes_modernisation.adapters.wheelhouse \
+  --wheelhouse /path/to/wheels \
+  --requirements requirements.txt \
+  --python 3.14 \
+  --policy latest
+```
+
+It prints the resolution, any refusals, and the edits it would make. Add
+`--apply` to write them. On a sample file:
+
+```
+flask==2.3.3     -> flask==2.9.0      (3.0.0 present but refused: major bump)
+requests==2.31.0 -> requests==2.32.3
+pytest==8.3.5    ; python_version >= "3.9"   (marker: preserved, not evaluated)
+```
+
+The rules it will not break:
+
+- **Same major by default.** A major bump is a breaking-change decision, so it
+  needs `--allow-major`.
+- **Pins only.** A range is left alone; choosing a version for `>=2.0` is a
+  decision, not a rewrite.
+- **Markers and comments survive.** Only the version token changes.
+- **Refusal over invention.** A requirement with no matching wheel is reported,
+  never guessed.
+- **No closure claim.** It reads wheel filenames, not metadata, so transitive
+  dependencies are unverified and every result says so.
+
+Enrolling it into a full migration still needs the trusted operator
+configuration and a reviewed behaviour contract; that part has not changed.
 
 ## Safety model
 

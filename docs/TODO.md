@@ -1,8 +1,41 @@
 # Remaining work — Modernisation Engine
 
-Current state (2 December 2026): **v0.0.2 RELEASED — CANONICAL GATE GREEN — EXECUTION NOT BUILT.** The engine assesses and plans on real repositories but cannot perform a migration; see the trial below. Points 1–3 are built and independently reviewed (seven rounds, closing PASS WITH NOTES). Point 4 remains HOLD. Catalogue re-pin for v0.0.2 is submitted as `NousResearch/hermes-agent#162965`. Dependency-resolution/lockfile work is owner-deferred, not pending.
+Current state (2 December 2026): **v0.0.3 RELEASED CANDIDATE — CANONICAL GATE GREEN — OFFLINE DEPENDENCY ADAPTER BUILT — ENGINE EXECUTION STILL NOT AVAILABLE.** The engine assesses and plans on real repositories; the adapter decides dependency-pin edits offline; the gated execution flow still needs a trusted operator configuration and a reviewed behaviour contract. Points 1–3 are built and independently reviewed (seven rounds, closing PASS WITH NOTES). Point 4 remains HOLD. Catalogue re-pin tracks the current release as `NousResearch/hermes-agent#162965`.
 
 Historical state: **PARTIAL / ACTIVE points 1–3 BUILD** (owner instruction 20 October 2026). The owner-approved real v5 trial is COMPLETE; the full engine is not. STOP before point 4 final review/release; per-change correctness tests remain mandatory. Requirements: [updated plan](PLAN.md); pickup: [handoff](HANDOFF.md). Historical v5 producing baseline: `c343e0bbb26f613571dd03602321b74b08b4ecf2` (the older `b914c6d` is historical). The active build below changes executable code and has its own source-bound receipts.
+
+## Offline dependency adapter — 2 December 2026 (v0.0.3)
+
+The owner asked for the missing "brain": something that decides the edits rather
+than only validating them. `adapters/wheelhouse.py` fills the dependency seam that
+`dependencies.resolve()` was left open for.
+
+What it does: scans a wheelhouse on disk, resolves requirements offline, and emits
+exact literal pin edits. No network, no credentials, no model.
+
+Rules, enforced by test:
+
+- `policy="keep"` (default) verifies pins exist and changes nothing.
+- `policy="latest"` picks the highest available version **within the current major**;
+  crossing a major needs `allow_major=True` because that is a breaking-change decision.
+- Ranges are refused rather than converted; environment markers are preserved and
+  refused rather than evaluated; comments survive byte-for-byte.
+- A requirement with no matching wheel is reported, never guessed.
+- `closure_verified` is always `False` and transitive dependencies are declared
+  unread: the adapter parses wheel filenames, not metadata, so it cannot prove a
+  closure.
+
+Two defects were caught by its own tests during the build and fixed rather than
+worked around: `jsonio.dumps` refuses a non-object root (so the index digest hashes
+filenames directly), and a requirement with a range operator was being silently
+skipped instead of refused — the dangerous direction.
+
+Gate after the change: **631 passed, 0 failed**, ruff clean, validator `ok:true`,
+exit 0. Host lane 601 passed with the same 28 environmental failures.
+
+Still open, unchanged: the engine's gated execution flow needs a trusted operator
+configuration and a reviewed behaviour contract. The adapter makes the *decision*
+possible; it does not make execution available.
 
 ## Real-project trial — 2 December 2026
 

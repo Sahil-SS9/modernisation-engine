@@ -1,6 +1,20 @@
 # Current execution / interruption pickup
 
-**Pickup, 2 December 2026 — v0.0.2 released, gate green, no code work in flight.**
+**Pickup, 2 December 2026 (later) — v0.0.3: offline dependency adapter delivered.**
+
+`adapters/wheelhouse.py` fills the `dependencies.resolve()` seam: offline
+resolution from a wheelhouse on disk, same-major upgrades by default, literal
+pin-only edits, refusals for ranges and markers, and `closure_verified: False`
+because wheel metadata is not read. Gate: 631 passed, 0 failed, validator
+`ok:true`. Owner decision recorded: build the adapter (reverses the earlier
+"no lockfile lane" decision) because the engine could otherwise only validate
+edits it was handed.
+
+Remaining blocker on real use is unchanged and is **not** code: the gated
+execution flow needs a trusted operator configuration plus a reviewed behaviour
+contract. Nothing enrols the adapter automatically.
+
+---
 
 State: public `build/phase0` carries v0.0.2; the canonical gate passes in the
 rebuilt sandbox (608 passed, ruff clean, validator `ok:true`, exit 0 — image
