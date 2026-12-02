@@ -446,11 +446,28 @@ Behaviour is identical for every payload except one of exactly 65,536 bytes, whi
 original accepts and the candidate rejects. The contract case added after the independent
 review caught it; the original 12-case contract would have passed this candidate.
 
-`missing_evidence` still includes "Reviewed rule adequacy and behavioural mutation
-controls are not yet accepted". That is the separate `rule_review` lane, not the
-mutation above: a clean candidate would also read NOT_PROVEN until rule adequacy is
-reviewed. The difference is reported per case, so the specific failure is visible
-regardless.
+## Behavioural mutation controls: verified
+
+`mutants` on the same job now returns `coverage: verified`, `integrity: exact`,
+**18 of 18 mutants detected**, no missing evidence. Those are response-boundary mutants
+(one per case, plus reordered, omitted and extra collections) re-evaluated through the
+same protected oracle: the oracle is shown to reject perturbed output rather than merely
+accept the stored one.
+
+The sampling cap was the blocker. It sat at 12 cases, so a 15-case contract was always
+reported as sampled and therefore unverified. The receipt is capped at 64 entries with
+four mutants per case, which fixes the real ceiling at 16 cases; the constant now matches
+that, and the test derives from it instead of hardcoding 12 and 20.
+
+**Remaining wiring gap, stated plainly.** `observations.comparison` still lists
+"Reviewed rule adequacy and behavioural mutation controls are not yet accepted" as a
+constant. Mutant receipts are returned but not persisted, so the comparison cannot see
+them and that sentence is now stale in the mutation half. Two separate things would close
+it: persisting the receipt, and deriving the gap text from it. The verdict would still be
+NOT_PROVEN: the engine is built never to claim proof, only to name what is missing.
+
+Rule adequacy itself is a different lane (`rule_review`) and only applies to a
+`business-rule-v1` contract. This contract is `json-batch-v1`, so it is not eligible.
 
 The source repository was never modified: the candidate is an engine-owned copy under the
 operator workspace.

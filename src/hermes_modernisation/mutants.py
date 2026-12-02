@@ -38,7 +38,7 @@ MUTANT_FIELDS = {
     "outcome",
     "detail",
 }
-MAX_CASES = 12
+MAX_CASES = 16  # 4 mutants per case, and the receipt is capped at 64 entries
 
 
 def _response(contract, attempt_id, outputs):

@@ -76,6 +76,10 @@ def test_weakened_case_collection_never_verifies():
 
 def test_large_case_collection_is_not_silently_sampled_as_verified():
     job, contract, _, attempt = fixture()
+    from hermes_modernisation.mutants import MAX_CASES
+
+    # Derive from the constant so the guarantee ("a sampled collection never
+    # verifies") is tested at whatever the current cap is, not at a stale number.
     contract["cases"] = [
         {
             "id": f"fresh_{index}",
@@ -84,7 +88,7 @@ def test_large_case_collection_is_not_silently_sampled_as_verified():
             "expected": {"value": index * 2},
             "rule_ids": ["double"],
         }
-        for index in range(20)
+        for index in range(MAX_CASES + 4)
     ]
     from hermes_modernisation.baseline import wire_id
 
@@ -99,9 +103,13 @@ def test_large_case_collection_is_not_silently_sampled_as_verified():
     )
     evaluation = evaluate_response(contract, attempt, raw)
     receipt = build(job, contract, evaluation, attempt)
-    assert receipt["total"] == 15
+    # One value mutant per sampled case, plus reordered/omitted/extra controls.
+    assert receipt["total"] == MAX_CASES + 3
     assert receipt["coverage"] == "unverified"
-    assert any("14 of 20" in gap or "12 of 20" in gap for gap in receipt["missing_evidence"])
+    assert any(
+        f"{MAX_CASES} of {len(contract['cases'])}" in gap
+        for gap in receipt["missing_evidence"]
+    )
 
 
 def test_receipt_cannot_claim_verified_with_missing_evidence_or_contradictory_outcome():
