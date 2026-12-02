@@ -204,6 +204,27 @@ def test_source_and_prose_paths_remain_editable(path):
         "Package.swift",
         "mix.exs",
         "webpack.config.js",
+        # Build manifests that use a prose or source extension.
+        "CMakeLists.txt",
+        "cmake/CMakeLists.txt",
+        "CMakeLists.TXT",
+        "meson_options.txt",
+        "gems.rb",
+        "api/gems.rb",
+        "Package@swift-5.9.swift",
+        "project/Build.scala",
+        "project/Dependencies.scala",
+        "rakefile.rb",
+        # Tool/build configs in module extensions.
+        "webpack.config.mjs",
+        "webpack.config.cjs",
+        "rollup.config.mjs",
+        "next.config.js",
+        "nuxt.config.ts",
+        "svelte.config.js",
+        "astro.config.mjs",
+        "tailwind.config.js",
+        "vite.config.mts",
     ],
 )
 def test_manifest_source_names_are_refused_as_manifests(path):
@@ -213,10 +234,49 @@ def test_manifest_source_names_are_refused_as_manifests(path):
 @pytest.mark.parametrize(
     "path",
     [
+        # Ordinary source in languages the first allowlist missed.  Refusing
+        # these would block a real migration, so they are regressions, not
+        # policy.
+        "src/types.mts",
+        "src/types.cts",
+        "src/foo.hh",
+        "src/foo.hxx",
+        "src/foo.ipp",
+        "src/foo.tpp",
+        "src/foo.inl",
+        "src/kernel.cu",
+        "src/kernel.cuh",
+        "src/core.fs",
+        "src/core.fsx",
+        "src/core.clj",
+        "src/core.cljs",
+        "src/main.zig",
+        "src/main.nim",
+        "src/main.ml",
+        "src/Main.groovy",
+        "src/Module.vb",
+        "src/token.sol",
+        "src/boot.asm",
+        "src/solver.f90",
+        "src/cython.pyx",
+        "src/cython.pxd",
+        "src/gui.pyw",
+        "lib/tasks/db.rake",
+        "app/views/page.erb",
+        "app/views/page.ejs",
+        "app/views/page.hbs",
+    ],
+)
+def test_source_languages_and_templates_remain_editable(path):
+    assert forbidden_edit(path) is None
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
         # Unknown manifests and configuration formats: default-deny.
         "Project.toml",
         "Manifest.toml",
-        "build.sbt",
         "ivy.xml",
         "packages.config",
         "Cartfile",

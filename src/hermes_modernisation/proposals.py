@@ -35,16 +35,24 @@ PROTECTED = {
 # file is refused rather than trusted.
 EDITABLE_EXTENSIONS = {
     # source code
-    ".py", ".pyi", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx",
-    ".vue", ".svelte", ".rb", ".go", ".rs", ".java", ".kt", ".scala",
-    ".cs", ".php", ".c", ".h", ".cc", ".cxx", ".cpp", ".hpp", ".m", ".mm",
-    ".swift", ".dart", ".ex", ".exs", ".erl", ".hrl", ".hs", ".lhs",
-    ".lua", ".pl", ".pm", ".r", ".jl", ".sql", ".sh", ".bash", ".zsh",
-    ".fish", ".ps1",
+    ".py", ".pyi", ".pyw", ".pyx", ".pxd", ".js", ".jsx", ".mjs", ".cjs",
+    ".ts", ".tsx", ".mts", ".cts", ".vue", ".svelte", ".rb", ".rake", ".go",
+    ".rs", ".java", ".kt", ".scala", ".groovy", ".cs", ".vb", ".php",
+    ".c", ".h", ".cc", ".cxx", ".cpp", ".hpp", ".hh", ".hxx", ".ipp", ".tpp",
+    ".inl", ".m", ".mm", ".cu", ".cuh", ".swift", ".dart", ".ex", ".exs",
+    ".erl", ".hrl", ".hs", ".lhs", ".clj", ".cljs", ".cljc", ".lua", ".pl",
+    ".pm", ".r", ".jl", ".ml", ".mli", ".zig", ".nim", ".fs", ".fsi", ".fsx",
+    ".sol", ".asm", ".s", ".f", ".for", ".f90", ".f95", ".f03", ".sql",
+    ".sh", ".bash", ".zsh", ".fish", ".ps1", ".proto", ".graphql", ".gql",
+    ".tf", ".ipynb",
     # templates, styles and markup
-    ".html", ".htm", ".css", ".scss", ".sass", ".less", ".svg",
+    ".html", ".htm", ".css", ".scss", ".sass", ".less", ".styl", ".svg",
+    ".erb", ".ejs", ".hbs", ".mustache", ".jinja", ".j2", ".twig", ".liquid",
+    ".pug", ".njk", ".haml", ".slim",
     # prose
-    ".md", ".mdx", ".rst", ".adoc", ".txt",
+    ".md", ".mdx", ".markdown", ".rst", ".adoc", ".txt", ".text",
+    # shell variants without a POSIX shebang
+    ".bat", ".cmd",
 }
 # ``.txt`` is an ordinary data kind; the only dependency manifests that use it
 # are the pip requirements/constraints families, so carve those out by name.
@@ -62,10 +70,19 @@ MANIFEST_SOURCE_NAMES = {
     "package.swift",
     "mix.exs",
     "rakefile",
+    "rakefile.rb",
     "sconstruct",
     "sconscript",
+    "cmakelists.txt",
+    "meson.build",
+    "meson_options.txt",
+    "gems.rb",
+    "gems.locked",
     "gulpfile.js",
     "gruntfile.js",
+    "noxfile.py",
+    "dodo.py",
+    "fabfile.py",
     "webpack.config.js",
     "webpack.config.ts",
     "vite.config.js",
@@ -73,6 +90,18 @@ MANIFEST_SOURCE_NAMES = {
     "rollup.config.js",
     "rollup.config.ts",
 }
+# Some ecosystems declare their dependency set *in source files*, so no
+# extension allowlist can separate them by kind.  These path shapes are the
+# remainder; keep them narrow.
+MANIFEST_PATH_PATTERNS = (
+    # Swift versioned manifest, e.g. Package@swift-5.9.swift
+    re.compile(r"package(?:@[^/]*)?\.swift\Z"),
+    # tool and build configs written as modules
+    re.compile(r"[^/]*\.config\.(?:js|ts|mjs|cjs|mts|cts)\Z"),
+    # sbt build definitions and any Scala build script
+    re.compile(r"project/[^/]*\.scala\Z"),
+    re.compile(r"[^/]*\.sbt\Z"),
+)
 
 
 def _editable_kind(name):
@@ -95,6 +124,9 @@ def forbidden_edit(path):
         return "protected directory"
     if any(part.startswith(".") for part in parts):
         return "hidden path"
+    posix = "/".join(part.lower() for part in parts)
+    if any(pattern.search(posix) for pattern in MANIFEST_PATH_PATTERNS):
+        return "dependency, build or test manifest"
     kind = _editable_kind(name)
     if kind is not None:
         return kind
