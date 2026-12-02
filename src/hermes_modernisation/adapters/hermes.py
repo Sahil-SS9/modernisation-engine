@@ -115,9 +115,9 @@ def register(ctx):
         ):
             handle = register_one()
             if handle is None:
-                # The host capability probe may skip optional CLI/slash surfaces
-                # and return None. Treat that as an unavailable surface, not a
-                # collision; the registered tools below remain fail-closed.
+                # Only ``register_command`` legitimately skips an optional
+                # surface (for example a name reserved by a built-in command).
+                # ``register_cli_command`` always returns a handle.
                 continue
             handles.append(handle)
         for action, required in REQUIRED.items():
@@ -147,8 +147,17 @@ def register(ctx):
                 },
                 handler,
             )
-            if handle is not None:
-                handles.append(handle)
+            if handle is None:
+                # Upstream returns None when the tool was NOT registered: a
+                # name already claimed by another toolset (shadow refusal), or
+                # a registration that did not take effect. Silently continuing
+                # would load a partial surface while plugin.yaml still
+                # advertises every tool, so refuse the whole registration.
+                raise RuntimeError(
+                    "Modernisation tool collision or refused registration; "
+                    "a partial tool surface is not exposed"
+                )
+            handles.append(handle)
     except BaseException:
         for handle in reversed(handles):
             handle.dispose()
