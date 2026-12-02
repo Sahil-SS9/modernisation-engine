@@ -45,10 +45,10 @@ longer exists, and is **not** independently reproduced here.
 Pinned toolchain from `scripts/checks.sh` (pytest 9.1.1, ruff 0.15.10,
 cryptography 50.0.1, setuptools 83.0.0) in a fresh venv, host Python 3.14.7:
 
-| Run | Before fixes (`fa35d96`) | After fixes (`61ccacb`) |
+| Run | Before fixes (`fa35d96`) | After fixes (`10a5231`) |
 |---|---|---|
-| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 484 passed, 2 skipped |
-| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 482 passed, 2 skipped |
+| `pytest tests` | 28 failed, 433 passed, 2 skipped | 28 failed, 495 passed, 2 skipped |
+| `pytest tests/unit` | 2 failed, 431 passed, 2 skipped | 2 failed, 493 passed, 2 skipped |
 | `ruff check src tests scripts __init__.py` | pass | pass |
 
 The failure set is identical before and after and is entirely environmental:
@@ -60,27 +60,33 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
 
 ## Findings
 
-1. **R2-P1 residual — dependency manifests (FIXED across `ae53874`, `61ccacb`).**
-   The named case was closed by `ae53874`, but an independent review showed a
-   name list cannot close the *class*. `ae53874` covered
-   `dev-requirements.txt` / `test-requirements.txt`, pip `constraints.txt`,
-   conda `environment.yml` / `environment.yaml` / `conda.yaml`, and the
-   `packages.lock.json`, `Podfile.lock`, `mix.lock`, `pubspec.lock`, `renv.lock`
-   and `gradle.lockfile` lockfiles; separator variants and declaration siblings
-   still passed. `61ccacb` replaces the name list with family matching:
-   requirements/constraints in any prefix-separator style (`.txt`/`.in`), conda
-   environment declarations, the `.lock` / `.lockfile` / `*lock.json` suffix
-   families, and explicit declaration manifests (`Package.swift`,
+1. **R2-P1 residual — dependency manifests (FIXED across `ae53874`, `61ccacb`,
+   `10a5231`).**
+   The named case was closed by `ae53874`, but independent review showed a name
+   list cannot close the *class*. `61ccacb` replaced the name list with family
+   matching: requirements/constraints in any prefix-separator style (`.txt`/`.in`),
+   conda environment declarations, the `.lock` / `.lockfile` / `*lock.json`
+   suffix families, and explicit declaration manifests (`Package.swift`,
    `conanfile.txt`, `vcpkg.json`, `Podfile`, `pubspec.yaml`, `mix.exs`,
    `packages.config`, `Directory.Packages.props`, `stack.yaml`,
-   `cabal.project.freeze`, `libs.versions.toml`, `npm-shrinkwrap.json`). Both
-   lanes share `forbidden_edit`, so they close together.
+   `cabal.project.freeze`, `libs.versions.toml`, `npm-shrinkwrap.json`).
+   A second review round then found that `61ccacb` both under- and over-matched:
+   `Package.resolved`, `Cartfile.resolved`, `Manifest.toml`, `build.sbt`,
+   `ivy.xml` and `dev-environment.yml` still passed, while the conda pattern
+   wrongly refused `environmental.yml` because it matched any name beginning
+   with "environment". `10a5231` adds a `.resolved` family, a prefix form for
+   environment files, four declaration names, and a required separator so
+   `environmental.yml`, `environments.yml`, `environment.md`,
+   `environmental.py` and `conda_utils.py` stay permitted. Both lanes share
+   `forbidden_edit`, so they close together.
    `requirements/prod.txt.bak` remains allowed deliberately: pip does not read
    it, so it is not a manifest.
    Residual risk, stated rather than hidden: this is still a deny-list. A
-   manifest whose name matches no family (an unusual vendor-specific name) is
-   accepted. Inverting to a source-file allowlist is the structural fix and is
-   not attempted here.
+   manifest whose name matches no family — an unusual vendor-specific name, or
+   a project-definition file such as a Julia `Project.toml` or an MSBuild
+   `.csproj` — is still accepted. Inverting to a source-file allowlist is the
+   structural fix and is not attempted here; it is a design change, not a
+   review fix.
 2. **R2-P2 verified (no change).** An ordinary `src/requirements.py` is not
    rejected. Verified independently against the real policy function, together
    with `requirements.py`, `app/requirements_engine.py`,
@@ -98,9 +104,11 @@ The 431/2/2 unit figure reproduces the previous round's recorded claim exactly.
 
 Each change was witnessed RED before GREEN. `ae53874`: 20 dependency parameters
 across both lanes plus 1 registration case failed on the pre-fix tree.
-`61ccacb`: 23 separator/declaration variants still passed after `ae53874`, then
-all 104 changed-area tests pass. `f9aff79`: the registration test fails against
-the `ebc019a` adapter and passes after the fix.
+`61ccacb`: 23 separator/declaration variants still passed after `ae53874`.
+`10a5231`: 6 residual manifests plus the 2 `environmental.yml` false positives
+failed after `61ccacb`. All 115 changed-area tests pass on the final tree.
+`f9aff79`: the registration test fails against the `ebc019a` adapter and passes
+after the fix.
 
 ## Live-host validator caveat
 
