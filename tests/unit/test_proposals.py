@@ -214,6 +214,8 @@ def test_source_and_prose_paths_remain_editable(path):
         "Package@swift-5.9.swift",
         "project/Build.scala",
         "project/Dependencies.scala",
+        "sub/project/Dependencies.scala",
+        "Subs/Package@swift-5.9.swift",
         "rakefile.rb",
         "build.zig",
         "build.clj",
@@ -284,6 +286,12 @@ def test_source_languages_and_templates_remain_editable(path):
         "src/app.config.ts",
         "src/db.config.ts",
         "src/nest.config.ts",
+        # Source whose name merely contains a manifest stem.  The round-six
+        # patterns were unanchored and refused these.
+        "src/mypackage.swift",
+        "src/package_helper.swift",
+        "myproject/Build.scala",
+        "src/myproject/Dependencies.scala",
     ],
 )
 def test_application_config_modules_remain_editable(path):

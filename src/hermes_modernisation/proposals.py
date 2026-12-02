@@ -99,10 +99,12 @@ MANIFEST_SOURCE_NAMES = {
 # extension allowlist can separate them by kind.  These path shapes are the
 # remainder; keep them narrow.
 MANIFEST_PATH_PATTERNS = (
-    # Swift versioned manifest, e.g. Package@swift-5.9.swift
-    re.compile(r"package(?:@[^/]*)?\.swift\Z"),
-    # sbt build definitions and any Scala build script
-    re.compile(r"project/[^/]*\.scala\Z"),
+    # Swift versioned manifest, e.g. Package@swift-5.9.swift.  Anchored to a
+    # path boundary: "src/mypackage.swift" is source, not a manifest.
+    re.compile(r"(?:^|/)package(?:@[^/]*)?\.swift\Z"),
+    # sbt build definitions.  Anchored, so a directory that merely ends in
+    # "project" ("myproject/Build.scala") is not caught.
+    re.compile(r"(?:^|/)project/[^/]*\.scala\Z"),
     re.compile(r"[^/]*\.sbt\Z"),
     # Go vendored dependency manifest
     re.compile(r"(?:^|/)vendor/modules\.txt\Z"),
