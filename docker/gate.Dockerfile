@@ -39,7 +39,7 @@ WORKDIR /opt/hermes
 RUN uv sync --locked --group dev --group test \
  && uv pip freeze --python /opt/hermes/.venv/bin/python > /host-dependency-manifest.txt
 
-COPY validator/plugin_validate.py /opt/hermes/hermes_cli/plugin_validate.py
+COPY docker/validator/plugin_validate.py /opt/hermes/hermes_cli/plugin_validate.py
 
 ENV PATH=/opt/hermes/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
