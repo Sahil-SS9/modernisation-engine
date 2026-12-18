@@ -44,7 +44,7 @@ The [architecture notes](docs/architecture.md) explain the flow and trust bounda
 Checked against a real 249-file application, not a fixture:
 
 - **It does not upgrade anything.** The plan came back with zero planned differences and zero files it would allow itself to change, and both `build` and `prepare` refused: `EXECUTION_UNAVAILABLE: trusted operator configuration required` and `No protected behaviour contract registered`. That refusal is the design, but it does mean a real migration is not available in this release.
-- **It reads Python properly and TypeScript/JavaScript shallowly.** Python facts come from the AST. TypeScript/JavaScript declarations and imports are found by pattern rather than by a parser, so treat those entries as an index, not as analysis. Rust, Go, Java and C# are still reported as `unsupported_paths`.
+- **It reads Python properly and TypeScript/JavaScript shallowly.** Python facts come from the AST. TypeScript/JavaScript declarations and imports are found by pattern rather than by a parser, so treat those entries as an index, not as analysis; a line longer than 2,000 characters (a minified bundle) is skipped. Rust, Go, Java and C# are still reported as `unsupported_paths`.
 - **Dependency resolution needs an operator-supplied wheelhouse.** An offline adapter now ships — see below — and can move pins to newer wheels already on disk, but nothing enrols it automatically, it handles direct requirements only, and the engine's gated execution flow still refuses until a trusted operator configuration exists.
 - **The dependency graph is lexical.** Dynamic calls and imports are unverified, and the engine says so in every assessment instead of claiming a complete graph.
 
@@ -174,7 +174,7 @@ Hermes exposes `assess`, `inventory`, `plan`, `status`, `contract`, `schema`, `r
 Nothing below is in this release. Listed in the order the gaps actually block real use.
 
 1. **Execution availability** — a trusted operator configuration plus the contract-authoring flow. Until this exists, the engine assesses and plans but cannot migrate.
-2. **Non-Python parsing** — TypeScript/JavaScript today land in `unsupported_paths`.
+2. **Non-Python parsing** — TypeScript/JavaScript are read by pattern only (above); Rust, Go, Java and C# land in `unsupported_paths`.
 3. Broader upgrade, dependency-resolution, framework and module adapters.
 4. Optional model orchestration, budgets and batch planning.
 5. Signed narrow differences and mutation-qualified rule proof.

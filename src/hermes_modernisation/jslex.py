@@ -14,11 +14,17 @@ Known blind spots, stated rather than hidden:
   class.  Comments are not stripped for the same reason: stripping them safely
   needs a tokeniser.
 * JSX, decorators, generics and method bodies are not interpreted.
+* A line longer than ``MAX_LINE`` characters (a minified bundle) is skipped whole.
 
 Nothing here executes or imports the file.
 """
 
 import re
+
+# A line longer than this is skipped before any pattern runs: a minified bundle puts a whole module on
+# one line, and line-anchored patterns learn nothing useful there. The scans below are linear anyway;
+# the cap bounds the work any one line can cost.
+MAX_LINE = 2_000
 
 # Declaration patterns, anchored at line start (allowing indentation) so that a
 # match cannot start in the middle of an expression.
@@ -32,12 +38,35 @@ _DECLARATIONS = (
     ("EnumDeclaration", re.compile(r"^\s*(?:export\s+)?(?:const\s+)?enum\s+([A-Za-z_$][\w$]*)")),
 )
 
-_IMPORTS = (
-    re.compile(r"^\s*import\s+(?:[^'\"]*?\s+from\s+)?['\"]([^'\"]+)['\"]"),
-    re.compile(r"^\s*export\s+[^'\"]*?\s+from\s+['\"]([^'\"]+)['\"]"),
+_MODULE_HEAD = re.compile(r"\s*(import|export)\s")
+_QUOTED = re.compile(r"['\"]([^'\"]+)['\"]")
+_CALLS = (
     re.compile(r"\brequire\s*\(\s*['\"]([^'\"]+)['\"]\s*\)"),
     re.compile(r"\bimport\s*\(\s*['\"]([^'\"]+)['\"]\s*\)"),
 )
+
+
+def _module_specifier(line):
+    """The module an ``import ... from "m"``, ``import "m"`` or ``export ... from "m"`` line names.
+
+    One left-to-right pass: find the first quote after the keyword, then check what precedes it is
+    nothing (a bare import) or ends in ``from``. The patterns this replaces let ``\\s+``, ``[^'"]*?``
+    and ``\\s+`` trade the same whitespace, so a long line of spaces backtracked cubically.
+    """
+    head = _MODULE_HEAD.match(line)
+    if not head:
+        return None
+    quotes = [i for i in (line.find("'", head.end()), line.find('"', head.end())) if i != -1]
+    if not quotes:
+        return None
+    quote = min(quotes)
+    between = line[head.end():quote]
+    tail = between.rstrip()
+    from_clause = tail != between and tail.endswith("from") and len(tail) > 4 and tail[-5].isspace()
+    if not (from_clause or (head.group(1) == "import" and not tail)):
+        return None
+    match = _QUOTED.match(line, quote)
+    return match.group(1) if match else None
 
 
 def facts(path, raw):
@@ -48,6 +77,8 @@ def facts(path, raw):
     seen_symbols = set()
     seen_imports = set()
     for number, line in enumerate(text.splitlines(), start=1):
+        if len(line) > MAX_LINE:
+            continue
         for kind, pattern in _DECLARATIONS:
             match = pattern.match(line)
             if not match:
@@ -58,11 +89,12 @@ def facts(path, raw):
             seen_symbols.add(key)
             symbols.append({"path": path, "line": number, "name": match.group(1), "kind": kind})
             break
-        for pattern in _IMPORTS:
-            match = pattern.search(line)
-            if not match:
+        modules = [_module_specifier(line)] + [
+            match.group(1) for match in (pattern.search(line) for pattern in _CALLS) if match
+        ]
+        for module in modules:
+            if module is None:
                 continue
-            module = match.group(1)
             key = (number, module)
             if key in seen_imports:
                 continue

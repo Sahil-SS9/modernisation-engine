@@ -175,6 +175,23 @@ def test_normalise_follows_pep503():
     assert wheelhouse.normalise("Foo_Bar.Baz") == "foo-bar-baz"
 
 
+def test_a_crafted_requirements_line_is_parsed_in_linear_time():
+    """The whitespace around an absent operator was matched by two adjacent ``\\s*`` and shared with the
+    marker and comment groups, so a line of spaces backtracked cubically (37 s at 8,000 characters)."""
+    import time
+
+    lines = ("a" + " " * 10_000 + "x" + " " * 10_000 + "!", "a[]" + " " * 10_000 + "x y")
+    start = time.perf_counter()
+    assert [wheelhouse.parse_requirement(line) for line in lines] == [None, None]
+    assert time.perf_counter() - start < 0.5
+    # Ordinary lines keep their meaning.
+    parsed = wheelhouse.parse_requirement("Foo_Bar[x] >= 1.2 ; python_version < '3.12'  # why\n")
+    assert {key: parsed[key] for key in ("name", "operator", "pin", "version", "marker", "comment")} == {
+        "name": "foo-bar", "operator": ">=", "pin": False, "version": "1.2", "marker": True, "comment": "# why",
+    }
+    assert wheelhouse.parse_requirement("  requests==2.31.0")["pin"] is True
+
+
 def test_latest_upgrades_within_the_current_major(house):
     index = wheelhouse.scan_wheelhouse(house)
     resolved, unresolved = wheelhouse.resolve_requirements(

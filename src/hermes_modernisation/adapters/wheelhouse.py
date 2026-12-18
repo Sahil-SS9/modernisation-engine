@@ -31,14 +31,18 @@ from ..jsonio import ContractError
 ECOSYSTEMS = {"pip", "uv"}
 WHEEL_SUFFIX = ".whl"
 
+# Possessive quantifiers (``*+``) throughout: with no operator, the whitespace around it, the version and
+# the marker/comment groups could otherwise re-divide the same spaces among themselves, and a crafted
+# line backtracked cubically (37 s at 8,000 characters). No group needs to give characters back to a
+# later one, so the matches are unchanged.
 _REQUIREMENT = re.compile(
-    r"^(?P<lead>\s*)"
-    r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)"
-    r"(?P<extras>\[[^\]]*\])?"
-    r"\s*(?P<operator>===|==|>=|<=|~=|!=|>|<)?\s*"
-    r"(?P<version>[^\s;#]*)"
-    r"(?P<marker>\s*;[^#]*)?"
-    r"(?P<comment>\s*#.*)?$"
+    r"^(?P<lead>\s*+)"
+    r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*+)"
+    r"(?P<extras>\[[^\]]*+\])?"
+    r"\s*+(?P<operator>===|==|>=|<=|~=|!=|>|<)?\s*+"
+    r"(?P<version>[^\s;#]*+)"
+    r"(?P<marker>\s*+;[^#]*+)?"
+    r"(?P<comment>\s*+#.*)?$"
 )
 
 
