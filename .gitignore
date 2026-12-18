@@ -19,3 +19,6 @@ dist/
 /grants/
 /raw-evidence/
 /operator-env/
+
+# Local Hermes verify recipe: machine-specific paths, kept out of the repo
+/.hermes/environment.json
