@@ -255,7 +255,7 @@ Checkbox rule: `[x]` means the exact subcomponent was implemented and exercised 
 - [x] Compared all 249 tracked original file bytes to the frozen baseline; unchanged. Candidate byte differences are only CI/Python/dependency/lock metadata. Full filesystem modes and original-only generated files differ and are explicitly retained in the private audit; byte equality is not full identity equality.
 - Historical, SUPERSEDED by v3/v4/v5: real regression was BLOCKED on 16 October because authentic signatures were absent and v2 retained aggregate counts but discarded temporary raw JUnit on container cleanup. Review bounded per-case evidence retention and baseline acceptance before candidate execution; any changed argv/environment/executor requires new exact requests and signatures. No SDK/validator defect reopened; no executor change made.
 - [x] SUPERSEDED 17 October: fresh owner-signed v3/v4 grants were obtained and the bounded regression RAN (candidate second, order enforced). See the next section. The 16 October blocker above is historical only.
-- Private return: `/home/kensei/handoff/agent-plugin-plans/evidence/modernisation-first-upgrade/REPORT.txt`; structured audit `preflight-1792190776554361765.json` in the same directory. Original/candidate/core/ledger unchanged. Actual exits, JUnit and test counts remain unmeasured. No M0–M9 milestone closed.
+- Private return: a local report kept outside the repository; structured audit `preflight-1792190776554361765.json` in the same directory. Original/candidate/core/ledger unchanged. Actual exits, JUnit and test counts remain unmeasured. No M0–M9 milestone closed.
 
 ## V3 runner evidence fix — 17 October 2026 (owner-approved, KENSEI direct)
 
@@ -420,7 +420,7 @@ Two real obstacles surfaced, both now handled:
    `chmod -R go+rX` in the message.
 
 The trial repository itself was never modified: it was copied to
-`/home/kensei/projects/modernisation-trial/walkie-talkie` (outside `.hermes`, which the
+a separate local directory (outside `.hermes`, which the
 sandbox refuses to mount), and all work happened on frozen copies.
 
 **Next link:** a proposal → `migration` review → `build` → candidate `prepare`/`run` →

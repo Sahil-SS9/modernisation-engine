@@ -15,7 +15,10 @@ class NativeIsolationTests(unittest.TestCase):
                 path.write_text('escape')
 
     def test_host_paths_and_docker_socket_absent(self):
-        for path in ('/home/kensei', '/run/user/1001/docker.sock', '/var/run/docker.sock', '/run/severian/embed.sock'):
+        # No host home is visible: the base image's /home is empty, so any entry there came from the host.
+        home = Path('/home')
+        self.assertEqual(sorted(p.name for p in home.iterdir()) if home.exists() else [], [])
+        for path in ('/run/user/1001/docker.sock', '/var/run/docker.sock', '/run/severian/embed.sock'):
             self.assertFalse(Path(path).exists(), path)
 
     def test_credentials_not_inherited(self):
@@ -40,7 +43,8 @@ class NativeIsolationTests(unittest.TestCase):
         self.assertEqual(Path('/sys/fs/cgroup/memory.max').read_text().strip(), '536870912')
 
     def test_child_inherits_isolation(self):
-        code = "import pathlib; assert not pathlib.Path('/home/kensei').exists(); pathlib.Path('/source/.child-escape').write_text('x')"
+        code = ("import pathlib; home = pathlib.Path('/home'); assert not (home.exists() and any(home.iterdir())); "
+                "pathlib.Path('/source/.child-escape').write_text('x')")
         result = subprocess.run(['python', '-B', '-c', code], capture_output=True, text=True, timeout=5)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Read-only file system', result.stderr)

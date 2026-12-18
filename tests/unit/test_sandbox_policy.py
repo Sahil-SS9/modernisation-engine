@@ -30,7 +30,7 @@ class SandboxPolicyTests(unittest.TestCase):
                 docker_argv(self.spec(Path(root), image='python:latest'))
 
     def test_source_cannot_be_host_home_or_root(self):
-        for root in (Path('/'), Path('/home'), Path('/home/kensei')):
+        for root in (Path('/'), Path('/home'), Path('/home/someone')):
             with self.assertRaises(ValueError):
                 docker_argv(self.spec(root))
 

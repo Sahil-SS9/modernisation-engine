@@ -189,9 +189,8 @@ The current engineering gate passes **463 tests** with zero failures, errors or 
 - [Architecture](docs/architecture.md)
 - [Plan and requirements](docs/PLAN.md)
 - [Completed work and milestones](docs/TODO.md)
-- [Resume handoff](docs/HANDOFF.md)
-- [Current evidence](docs/evidence/remaining-build-20261021/fix-pass-2.json)
-- [Development and recovery archive](development/README.md)
+
+Development logs, session handoffs and the recovery archive were removed in 0.0.8 because they recorded local machine paths; they remain in the git history before that release.
 
 Licensed under Apache-2.0. See [LICENSE](LICENSE).
 

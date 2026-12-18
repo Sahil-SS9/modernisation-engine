@@ -1,9 +1,9 @@
 name: modernisation-engine
-version: 0.0.7
+version: 0.0.8
 manifest_version: 2
 kind: standalone
 description: Assesses a repository and drafts a migration plan; offline dependency-pin upgrades from a local wheelhouse. Execution remains owner-gated.
-author: Sahil Saghir (owner); authored by KENSEI
+author: Sahil Saghir
 license: Apache-2.0
 homepage: https://github.com/Sahil-SS9/modernisation-engine
 tags:
