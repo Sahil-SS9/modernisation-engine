@@ -196,7 +196,7 @@ Nothing below is in this release. Listed in the order the gaps actually block re
 
 ## Verification
 
-The engineering gate (`scripts/checks.sh`) runs in an owner-approved sandbox with pinned reference inputs, and has not been re-run for 0.1.0. In a local sandbox without those inputs, 654 tests pass; the other 13 need the inputs or the sandbox's own isolation, and one needs Hermes pull request #138686. Live production execution remains an owner-gated deployment step.
+The engineering gate (`scripts/checks.sh`) runs in an owner-approved sandbox with pinned reference inputs, and has not been re-run for 0.1.0. In a local sandbox without those inputs, 654 tests pass and 13 fail: 12 need the inputs or the sandbox's own isolation, and 1 needs Hermes pull request #138686. Live production execution remains an owner-gated deployment step.
 
 ## Documentation
 
