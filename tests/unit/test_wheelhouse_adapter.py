@@ -353,7 +353,11 @@ MATRIX = {
     "triple literal": ("--pyproject", _project("'''demo==1.0.0'''"), 1, 0),
     "spaced": ("--pyproject", _project('"demo == 1.0.0"'), 0, 1),
     "extras": ("--pyproject", _project('"demo[fast]==1.0.0"'), 0, 1),
-    "one of two movable": ("--pyproject", _project('"demo==1.0.0"', extra='[dependency-groups]\ndev = ["demo == 1.0.0"]\n'), 1, 1),
+    # A planned pin moves everywhere it can be edited; leaving a copy behind would pin two versions at once.
+    "spaced copy follows": ("--pyproject", _project('"demo==1.0.0"', extra='[dependency-groups]\ndev = ["demo == 1.0.0"]\n'), 2, 0),
+    "extras copy follows": ("--pyproject", _project('"demo==1.0.0"', extra='[dependency-groups]\ndev = ["demo[fast]==1.0.0"]\n'), 2, 0),
+    "marker copy follows": ("--pyproject", _project('"demo==1.0.0"', extra='[dependency-groups]\ndev = ["demo==1.0.0; os_name == \'nt\'"]\n'), 2, 0),
+    "requirement copy left and reported": ("--requirements", "demo==1.0.0\ndemo == 1.0.0\n", 1, 1),
     "requirement": ("--requirements", "demo==1.0.0\n", 1, 0),
     "requirement spaced": ("--requirements", "demo == 1.0.0\n", 0, 1),
     "requirement extras": ("--requirements", "demo[fast]==1.0.0\n", 0, 1),

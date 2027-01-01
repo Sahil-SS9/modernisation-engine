@@ -332,8 +332,8 @@ def rewrite_pyproject(text, updates):
         body = literal[len(quote) : -len(quote)]
         requirement = None if quote == "#" else parse_requirement(body)
         version = requirement and requirement["pin"] and wanted.get((requirement["name"], requirement["version"]))
-        # Only the form the plan offers, name==version with nothing between: never a wider edit than planned.
-        if version and f"{_REQUIREMENT.match(body)['name']}=={requirement['version']}" in body:
+        # Every copy of a planned pin that can be edited, however it is spaced, so no pin is split in two.
+        if version:
             bumped = quote + _bump(body, version) + quote
             candidate = text[: token.start()] + bumped + text[token.end() :]
             if declared(candidate) != declared(text):
