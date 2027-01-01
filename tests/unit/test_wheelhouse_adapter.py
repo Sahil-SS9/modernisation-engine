@@ -1,5 +1,7 @@
 """Offline wheelhouse adapter: resolution, refusals and literal pin edits."""
 
+import json
+
 import pytest
 
 from hermes_modernisation.adapters import wheelhouse
@@ -337,3 +339,51 @@ def test_a_release_candidate_neither_wins_selection_nor_passes_the_downgrade_che
     resolved, _ = wheelhouse.resolve_requirements("demo==1.0\n", index, policy="latest", allow_major=True)
     assert resolved["demo"]["version"] == "1.9.0"
     assert wheelhouse.plan_pin_updates("demo==1.9.0\n", {"demo": {"version": "1.0rc1"}}) == []
+
+
+def _project(*dependencies, extra=""):
+    return '[project]\nname = "x"\ndependencies = [' + ", ".join(dependencies) + "]\n" + extra
+
+
+# (option, file text, declarations rewritten, declarations reported as left behind)
+MATRIX = {
+    "basic string": ("--pyproject", _project('"demo==1.0.0"'), 1, 0),
+    "literal string": ("--pyproject", _project("'demo==1.0.0'"), 1, 0),
+    "triple basic": ("--pyproject", _project('''"""demo==1.0.0"""'''), 1, 0),
+    "triple literal": ("--pyproject", _project("'''demo==1.0.0'''"), 1, 0),
+    "spaced": ("--pyproject", _project('"demo == 1.0.0"'), 0, 1),
+    "extras": ("--pyproject", _project('"demo[fast]==1.0.0"'), 0, 1),
+    "one of two movable": ("--pyproject", _project('"demo==1.0.0"', extra='[dependency-groups]\ndev = ["demo == 1.0.0"]\n'), 1, 1),
+    "requirement": ("--requirements", "demo==1.0.0\n", 1, 0),
+    "requirement spaced": ("--requirements", "demo == 1.0.0\n", 0, 1),
+    "requirement extras": ("--requirements", "demo[fast]==1.0.0\n", 0, 1),
+    "requirement hashes": ("--requirements", "demo==1.0.0 \\\n    --hash=sha256:aa\n", 0, 1),
+    "nothing behind": ("--requirements", "demo==1.9.0\n", 0, 0),
+}
+
+
+@pytest.mark.parametrize("case", MATRIX)
+def test_what_is_planned_is_what_apply_changes(tmp_path, capsys, monkeypatch, case):
+    option, before, rewritten, left = MATRIX[case]
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    _wheel(wheels, "demo-1.9.0-py3-none-any.whl")
+    target = tmp_path / ("pyproject.toml" if option == "--pyproject" else "requirements.txt")
+    target.write_bytes(before.encode())
+    run = ["--wheelhouse", str(wheels), option, str(target), "--policy", "latest"]
+
+    assert wheelhouse.main(run) == 0
+    planned = json.loads(capsys.readouterr().out)
+    assert target.read_bytes().decode() == before and planned["applied"] is False
+    if not rewritten:
+        monkeypatch.setattr(type(target), "write_bytes", lambda *_: pytest.fail("wrote a file it did not change"))
+    assert wheelhouse.main([*run, "--apply"]) == 0
+    applied = json.loads(capsys.readouterr().out)
+    after = target.read_bytes().decode()
+
+    assert planned["updates"] == applied["updates"] and planned["unsupported"] == applied["unsupported"]
+    assert applied["applied"] is (after != before) and bool(applied["updates"]) is bool(rewritten)
+    assert after.count("1.9.0") == before.count("1.9.0") + rewritten
+    assert after.replace("1.9.0", "1.0.0") == before.replace("1.9.0", "1.0.0")
+    assert len(applied["unsupported"]) == left, applied["unsupported"]
+

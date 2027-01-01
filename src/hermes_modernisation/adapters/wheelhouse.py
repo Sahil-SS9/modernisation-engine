@@ -22,6 +22,7 @@ Design limits, stated rather than hidden:
 
 import hashlib
 import re
+from collections import Counter
 from pathlib import Path
 
 from ..dependencies import DependencyResolutionBlocked
@@ -327,14 +328,72 @@ def rewrite_pyproject(text, updates):
     # Last first, so earlier offsets stay true.
     for token in reversed(list(_TOML_TOKEN.finditer(text))):
         literal = token.group()
-        requirement = None if literal.startswith("#") else parse_requirement(literal[1:-1])
+        quote = literal[:3] if literal[:3] in ('"""', "'''") else literal[0]
+        body = literal[len(quote) : -len(quote)]
+        requirement = None if quote == "#" else parse_requirement(body)
         version = requirement and requirement["pin"] and wanted.get((requirement["name"], requirement["version"]))
-        if version:
-            bumped = literal[0] + _bump(literal[1:-1], version) + literal[-1]
+        # Only the form the plan offers, name==version with nothing between: never a wider edit than planned.
+        if version and f"{_REQUIREMENT.match(body)['name']}=={requirement['version']}" in body:
+            bumped = quote + _bump(body, version) + quote
             candidate = text[: token.start()] + bumped + text[token.end() :]
             if declared(candidate) != declared(text):
                 text = candidate
     return text
+
+
+# Any way of writing an exact pin, so one the rewriter cannot edit is still reported.
+_LOOSE_PIN = re.compile(
+    r"\ufeff?\s*+(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*+)\s*+(?:\[[^\]]*+\])?\s*+==\s*+(?P<version>[^\s;#,\\=]++)"
+)
+
+
+def _behind(declarations, resolved):
+    """The declarations still pinned older than their resolved version, however they are written."""
+    behind = []
+    for declaration in declarations:
+        match = _LOOSE_PIN.match(declaration)
+        chosen = match and resolved.get(normalise(match["name"]))
+        if chosen and _newer(chosen["version"], match["version"]):
+            behind.append(
+                {
+                    "declaration": declaration.strip(),
+                    "name": normalise(match["name"]),
+                    "from_version": match["version"],
+                    "to_version": chosen["version"],
+                }
+            )
+    return behind
+
+
+def apply_plan(text, updates, resolved, pyproject):
+    """Rewrite ``text`` and say what that did: ``(patched, effective updates, pins left behind)``.
+
+    The dry run and ``--apply`` both use this, so a plan lists only what an apply changes.
+    """
+    if pyproject:
+        import tomllib
+
+        def declarations(document):
+            return list(_pyproject_sections(tomllib.loads(document)))
+    else:
+        declarations = str.splitlines
+
+    def pins(document):
+        return Counter((pin["name"], pin["from_version"]) for pin in _behind(declarations(document), resolved))
+
+    patched = (rewrite_pyproject if pyproject else rewrite_requirements)(text, updates) if updates else text
+    before, after = pins(text), pins(patched)
+    effective = [
+        update
+        for update in updates
+        if after[key := (normalise(update["old"].split("==")[0]), update["from_version"])] < before[key]
+    ]
+    unread = [
+        {"declaration": line.strip(), "name": normalise(pin["name"]), "from_version": pin["version"], "to_version": None}
+        for line in declarations(patched)
+        if parse_requirement(line) is None and (pin := _LOOSE_PIN.match(line))
+    ]
+    return patched, effective, _behind(declarations(patched), resolved) + unread
 
 
 class WheelhouseAdapter:
@@ -432,9 +491,9 @@ def main(argv=None):
         print(json.dumps({"error": "REFUSED", "message": str(error), "execution_performed": False}))
         return 2
 
-    patched = text
-    if args.apply and updates:
-        patched = (rewrite_pyproject if args.pyproject else rewrite_requirements)(text, updates)
+    patched, updates, unsupported = apply_plan(text, updates, resolved, bool(args.pyproject))
+    applied = bool(args.apply and patched != text)
+    if applied:
         target.write_bytes(patched.encode())
 
     print(
@@ -447,7 +506,8 @@ def main(argv=None):
                 "unresolved": unresolved,
                 "updates": updates,
                 "closure_verified": False,
-                "applied": patched != text,
+                "applied": applied,
+                "unsupported": unsupported,
                 "execution_performed": False,
             }
         )
