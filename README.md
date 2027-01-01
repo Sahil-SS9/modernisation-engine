@@ -96,6 +96,9 @@ The rules it will not break:
 - **Pins only.** A range is left alone; choosing a version for `>=2.0` is a
   decision, not a rewrite.
 - **Markers and comments survive.** Only the version token changes.
+- **A dry run lists only what `--apply` changes.** Pins it will not edit (spaces around `==`, extras, hash-pinned
+  lines) are listed under `unsupported`, requirements with markers under `unresolved`, and an unchanged file is not
+  written. Poetry-style dependency tables are not read.
 - **Refusal over invention.** A requirement with no matching wheel is reported,
   never guessed.
 - **No closure claim.** It reads wheel filenames, not metadata, so transitive
