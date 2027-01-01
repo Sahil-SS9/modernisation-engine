@@ -2,26 +2,21 @@
 #
 # Reproducible build of the Modernisation Engine verification sandbox.
 #
-# The gate (scripts/checks.sh) needs three things inside one image:
+# The gate (scripts/checks.sh) needs two things inside one image:
 #   1. Python with the exact dev toolchain (pytest 9.1.1, ruff 0.15.10,
 #      cryptography 50.0.1, setuptools 83.0.0) — asserted by the gate itself;
-#   2. the Hermes host tree at /opt/hermes, because the gate runs
-#      `hermes plugins validate /source --json`;
-#   3. the repaired validator, because the strict adapter requires
-#      register_tool to return a registration handle, and the unreleased host
-#      stub returns None.
+#   2. a Hermes 1.1.0 or newer host tree (it ships hermes_sdk) at /opt/hermes,
+#      because the gate runs `hermes plugins validate /source --json`.
 #
-# Every input is pinned: the base image by digest, uv by version, the Python
-# dependency set by the host lockfile (uv sync --locked), and the repaired
-# validator is committed to this repository rather than copied from a scratch
-# machine. Nothing here reaches the network at gate time: the runner passes
-# --network=none.
+# Every input is pinned: the base image by digest, uv by version, and the Python
+# dependency set by the host lockfile (uv sync --locked). Nothing here reaches
+# the network at gate time: the runner passes --network=none.
 #
 # Build (the Hermes tree is supplied as a named build context so it stays out of
 # the build context of this repository — see docker/README.md for provenance):
 #
 #   docker build -f docker/gate.Dockerfile \
-#     --build-context host=<path-to-hermes-pr138686-tree> \
+#     --build-context host=<path-to-hermes-1.1.0+-tree> \
 #     -t modernisation-engine-gate:local .
 #
 # Then record the resulting image ID and have the owner sign it off before the
@@ -38,8 +33,6 @@ COPY --from=host . /opt/hermes
 WORKDIR /opt/hermes
 RUN uv sync --locked --group dev --group test \
  && uv pip freeze --python /opt/hermes/.venv/bin/python > /host-dependency-manifest.txt
-
-COPY docker/validator/plugin_validate.py /opt/hermes/hermes_cli/plugin_validate.py
 
 ENV PATH=/opt/hermes/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \

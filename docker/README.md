@@ -20,14 +20,14 @@ pinned-toolchain assertion, the test suite, ruff, and
 | Requirement | Why |
 |---|---|
 | Python with `pytest 9.1.1`, `ruff 0.15.10`, `cryptography 50.0.1`, `setuptools 83.0.0` | the gate asserts these exact versions and fails closed otherwise |
-| the Hermes host tree at `/opt/hermes` | the gate invokes the `hermes` CLI, which resolves from `PYTHONPATH=/source/src:/opt/hermes` |
-| the repaired validator | the adapter requires `register_tool` to return a handle; the unreleased host stub returns `None` |
+| a Hermes 1.1.0+ host tree at `/opt/hermes` | the plugin uses the Python plugin SDK (`hermes_sdk`), and the gate invokes the `hermes` CLI, which resolves from `PYTHONPATH=/source/src:/opt/hermes` |
 
 ## Provenance of the Hermes tree
 
-The host tree is the Hermes `#138686` source, commit
-`4539b09a730d6a97548b4d4102d10990033ead36`. It is **not** committed here — it is
-255 MB and belongs to the host project. Supply it as a named build context.
+The gate identity approved before 0.1.0 used Hermes `#138686` (commit
+`4539b09a730d6a97548b4d4102d10990033ead36`) with a repaired validator. That tree
+predates `hermes_sdk`, so 0.1.0 needs a new tree and a new owner-approved image
+identity. Record the chosen commit here when it is built.
 
 Do not substitute a different Hermes checkout without recording that as a new
 identity: the validator, the host surface and the plugin loader all differ
@@ -37,7 +37,7 @@ between versions, and the gate's meaning depends on which host it tested against
 
 ```sh
 docker build -f docker/gate.Dockerfile \
-  --build-context host=/path/to/hermes-pr138686-tree \
+  --build-context host=/path/to/hermes-1.1.0-tree \
   -t modernisation-engine-gate:local .
 ```
 
@@ -62,6 +62,3 @@ because it looks like the approved gate passed.
   runs with `--network=none`; only the build resolves the lockfile.
 - The base image is pinned by digest, so it must still exist upstream. If it is
   ever removed, the chain has to be re-pinned deliberately, not silently.
-- The repaired validator is committed at `docker/validator/plugin_validate.py`
-  (sha256 `e46d7c0d71f3c67260a439dcecabab4e351c24cf81e5d4a4721284034d50e65a`)
-  so it cannot be lost with a scratch directory.

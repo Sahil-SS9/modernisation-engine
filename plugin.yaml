@@ -1,5 +1,6 @@
 name: modernisation-engine
-version: 0.0.8
+version: 0.1.0
+requires_hermes: ">=1.1.0"
 manifest_version: 2
 kind: standalone
 description: Assesses a repository and drafts a migration plan; offline dependency-pin upgrades from a local wheelhouse. Execution remains owner-gated.
@@ -14,33 +15,33 @@ tags:
 requires_env: []
 
 provides_tools:
-  - modernise_status
   - modernise_assess
+  - modernise_attempts
+  - modernise_build
+  - modernise_cancel
+  - modernise_compare
+  - modernise_contract
+  - modernise_control_request
   - modernise_inventory
   - modernise_plan
-  - modernise_record
-  - modernise_protocol
-  - modernise_response_protocol
-  - modernise_schema
-  - modernise_contract
   - modernise_prepare
-  - modernise_attempts
-  - modernise_review_request
-  - modernise_review
-  - modernise_rule_review_request
-  - modernise_rule_review
-  - modernise_rule_reviews
   - modernise_proposal
-  - modernise_build
-  - modernise_run
-  - modernise_resume
-  - modernise_control_request
-  - modernise_cancel
+  - modernise_protocol
+  - modernise_recipe
+  - modernise_record
   - modernise_recover
   - modernise_recover_build
-  - modernise_recipe
-  - modernise_compare
   - modernise_report
+  - modernise_response_protocol
+  - modernise_resume
+  - modernise_review
+  - modernise_review_request
+  - modernise_rule_review
+  - modernise_rule_review_request
+  - modernise_rule_reviews
+  - modernise_run
+  - modernise_schema
+  - modernise_status
 capabilities: []
 config_schema:
   operator_config:
