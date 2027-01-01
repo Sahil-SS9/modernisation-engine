@@ -286,3 +286,54 @@ def test_pyproject_dependencies_reads_project_ranges(tmp_path):
     assert "pytest==8.4.2" in deps
     # build-system requirements are a different decision and are excluded
     assert "setuptools==1.0.0" not in deps
+
+
+REQUIREMENTS = "# was demo==1.0.0\ndemo==1.0.0  # demo==1.0.0 explains\r\ndemo==1.0.0\n"
+PYPROJECT = """# was "demo==1.0.0"
+[build-system]
+requires = ["demo==1.0.0"]
+[project]
+name = "x"
+dependencies = [  # "demo==1.0.0"
+    'demo==1.0.0',
+]
+[dependency-groups]
+dev = ["demo==1.0.0"]
+"""
+
+
+@pytest.mark.parametrize(
+    "option,name,before,after",
+    [
+        ("--requirements", "requirements.txt", REQUIREMENTS,
+         "# was demo==1.0.0\ndemo==1.9.0  # demo==1.0.0 explains\r\ndemo==1.9.0\n"),
+        ("--pyproject", "pyproject.toml", PYPROJECT,
+         PYPROJECT.replace("    'demo==1.0.0',", "    'demo==1.9.0',").replace('dev = ["demo==1.0.0"]', 'dev = ["demo==1.9.0"]')),
+    ],
+)
+def test_apply_rewrites_only_the_declared_pins_in_the_selected_file(tmp_path, capsys, option, name, before, after):
+    wheels, source = tmp_path / "wheels", tmp_path / "source"
+    wheels.mkdir()
+    source.mkdir()
+    _wheel(wheels, "demo-1.9.0-py3-none-any.whl")
+    target = source / name
+    target.write_bytes(before.encode())
+    run = ["--wheelhouse", str(wheels), option, str(target), "--policy", "latest", "--apply"]
+    assert wheelhouse.main(run) == 0
+    assert '"applied": true' in capsys.readouterr().out
+    assert target.read_bytes().decode() == after
+    assert list(source.iterdir()) == [target]
+
+
+def test_versions_sort_in_pep440_order():
+    ordered = ["1.0.dev1", "1.0a1", "1.0b2", "1.0rc1", "1.0", "1.0.post1", "1.0.1", "1.9.0", "1.10", "2!0.1"]
+    assert sorted(reversed(ordered), key=wheelhouse._version_key) == ordered
+
+
+def test_a_release_candidate_neither_wins_selection_nor_passes_the_downgrade_check(tmp_path):
+    for name in ("demo-1.0rc1-py3-none-any.whl", "demo-1.9.0-py3-none-any.whl", "demo-2.0.0rc1-py3-none-any.whl"):
+        _wheel(tmp_path, name)
+    index = wheelhouse.scan_wheelhouse(tmp_path)
+    resolved, _ = wheelhouse.resolve_requirements("demo==1.0\n", index, policy="latest", allow_major=True)
+    assert resolved["demo"]["version"] == "1.9.0"
+    assert wheelhouse.plan_pin_updates("demo==1.9.0\n", {"demo": {"version": "1.0rc1"}}) == []
