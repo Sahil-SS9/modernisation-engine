@@ -30,8 +30,8 @@ predates `hermes_sdk`, so 0.1.0 needs a new tree and a new owner-approved image
 identity. Record the chosen commit here when it is built.
 
 `tests/host/test_sdk_cli_namespace.py::test_foreign_cli_registration_cannot_silently_replace_first`
-needs the host to keep the first plugin's CLI command (Hermes pull request #138686, not merged), so it
-fails on any released Hermes.
+expects the host to keep the first plugin's CLI command. Released Hermes does not (the open Hermes pull
+request #138686 addresses this), so the test fails there.
 
 Do not substitute a different Hermes checkout without recording that as a new
 identity: the validator, the host surface and the plugin loader all differ
