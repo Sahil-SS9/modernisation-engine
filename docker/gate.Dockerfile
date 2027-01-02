@@ -31,7 +31,12 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: uv==0.11.28
 COPY --from=host . /opt/hermes
 
 WORKDIR /opt/hermes
-RUN uv sync --locked --group dev --group test \
+RUN uv sync --locked --group dev --group test
+
+# The gate asserts exact tool versions, which a newer host tree may not lock. --no-config: the host's own
+# uv overrides would otherwise win silently (Hermes 1.1.0 forces cryptography 50.0.2).
+RUN uv pip install --no-config --python /opt/hermes/.venv/bin/python --only-binary=:all: \
+      pytest==9.1.1 ruff==0.15.10 cryptography==50.0.1 setuptools==83.0.0 \
  && uv pip freeze --python /opt/hermes/.venv/bin/python > /host-dependency-manifest.txt
 
 ENV PATH=/opt/hermes/.venv/bin:$PATH \
