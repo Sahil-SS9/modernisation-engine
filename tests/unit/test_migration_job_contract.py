@@ -71,7 +71,7 @@ def test_migration_schema_descriptor_is_read_only_and_matches_the_versioned_expo
     assert schema["additionalProperties"] is False
     assert {"profile", "state", "budget", "model_policy", "assessment"} <= set(schema["required"])
     assert result["sha256"] == hashlib.sha256(dumps(schema)).hexdigest()
-    assert json.loads((Path("/source") / "schemas/migration-job-v1.json").read_text()) == schema
+    assert json.loads((Path(__file__).resolve().parents[2] / "schemas/migration-job-v1.json").read_text()) == schema
     assert not root.exists()
 
 

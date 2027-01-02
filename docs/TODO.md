@@ -177,6 +177,14 @@ null}` and its call budget is zero.
 yet" section, a reordered roadmap led by execution availability, and the plugin
 description ("Read-only; does not perform upgrades yet").
 
+## Verification baseline — 2 January 2027
+
+The owner accepted a new sandbox image for the `hermes_sdk` build: `docker/gate.Dockerfile` on Hermes 1.1.0
+with hermes-agent#138686 ported onto it, image
+`sha256:a185abced12c3b15bc10de1ba83c563fbfcea6435336454cfa1194a073e1ad2c`. On commit 42be8e3: **684 passed,
+0 failed**, ruff clean, validator `ok: true`, exit 0, about 200s, so the runner's limit goes from 150s to 400s.
+The previous image cannot run this build: its Hermes has no `hermes_sdk`.
+
 ## Verification baseline — 2 December 2026
 
 The canonical gate runs again after the approved sandbox rebuild

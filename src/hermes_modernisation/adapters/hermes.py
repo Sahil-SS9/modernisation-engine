@@ -1,14 +1,20 @@
-"""Thin public SDK adapter; all surfaces call the same host-neutral service."""
+"""Thin Hermes Python plugin SDK adapter; all surfaces call the same host-neutral service."""
 
 import argparse
 import json
 import shlex
-from ..service import Engine
-from ..jsonio import ContractError
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Any
 
-from ..interface import (
-    OPERATIONS as OPERATIONS, PROPERTIES, REQUIRED, setup, arguments_for,
-)
+from hermes_sdk import CliArgument, CliContext, CliResult, CommandContext, Plugin, Services, ToolCall, ToolParams
+from pydantic import ConfigDict, Field, create_model
+
+from ..errors import result as error_result
+from ..interface import OPERATIONS as OPERATIONS
+from ..interface import PROPERTIES, REQUIRED, arguments_for, setup
+from ..jsonio import ContractError
+from ..service import Engine
 
 DESCRIPTIONS = {
     "schema": "Read the versioned MigrationJob header definition and SHA-256. No private job/expected values, filesystem writes, approvals, programs or model calls. Referenced execution/review evidence is validated separately.",
@@ -50,115 +56,95 @@ DESCRIPTIONS = {
 }
 
 
-def register(ctx):
-    def invoke(action, arguments):
-        try:
-            # Resolve profile scope on EVERY call, never at module import.
-            from plugins.plugin_storage import plugin_data_dir
+plugin = Plugin()
 
-            getter = getattr(ctx, "get_config", None)
-            operator_config = getter("operator_config", None) if callable(getter) else None
-            return Engine(plugin_data_dir("modernisation-engine") / "private", operator_config=operator_config).invoke(
-                action, arguments
-            )
-        except (ContractError, OSError, ValueError, PermissionError) as error:
-            from ..errors import result as error_result
-            return error_result(error, action)
 
-    def cli(arguments):
-        fields = {key: getattr(arguments, key, None) for key in PROPERTIES}
-        try:
-            result = invoke(arguments.operation, arguments_for(fields))
-        except ContractError as error:
-            result = {"error": "INVALID_ARGUMENTS", "message": str(error), "execution_performed": False}
-        print(json.dumps(result))
-        if "error" in result:
-            raise SystemExit(2)
-
-    class Parser(argparse.ArgumentParser):
-        def error(self, message):
-            raise ContractError(message)
-
-    def slash(raw_args):
-        try:
-            words = shlex.split(raw_args or "status")
-            getter = getattr(ctx, "get_config", None)
-            configured = getter("operator_config", None) if callable(getter) else None
-            if words and (words[0] == "approve" or (words[0] in ("run", "resume") and configured is None)):
-                return json.dumps(invoke(words[0], {}))
-            parser = Parser(add_help=False)
-            setup(parser)
-            arguments = parser.parse_args(words)
-            fields = {key: getattr(arguments, key, None) for key in PROPERTIES}
-            return json.dumps(
-                invoke(arguments.operation, arguments_for(fields))
-            )
-        except (ContractError, ValueError) as error:
-            return json.dumps({"error": "INVALID_ARGUMENTS", "message": str(error)})
-
-    handles = []
+def _invoke(services: Services, action: str, arguments: dict) -> dict:
     try:
-        for register_one in (
-            lambda: ctx.register_cli_command(
-                "modernise",
-                "Migration source assessment and evidence status",
-                setup,
-                cli,
-            ),
-            lambda: ctx.register_command(
-                "modernise",
-                slash,
-                description="Assess sources, plan review and inspect evidence; execution gated",
-                args_hint="<operation> [options]",
-                argument_mode="text",
-            ),
-        ):
-            handle = register_one()
-            if handle is None:
-                # Only ``register_command`` legitimately skips an optional
-                # surface (for example a name reserved by a built-in command).
-                # ``register_cli_command`` always returns a handle.
-                continue
-            handles.append(handle)
-        for action, required in REQUIRED.items():
-            fields = required if action != "status" else ["job"]
-            parameters = {
-                "type": "object",
-                "properties": {key: PROPERTIES[key] for key in fields},
-                "required": required,
-                "additionalProperties": False,
-            }
+        # The serving profile's data folder and settings, resolved on EVERY call, never at import.
+        data = Path(services.data_dir)
+        data.mkdir(parents=True, exist_ok=True)
+        operator_config = services.settings.get("operator_config", None)
+        return Engine(data / "private", operator_config=operator_config).invoke(action, arguments)
+    except (ContractError, OSError, ValueError, PermissionError) as error:
+        return error_result(error, action)
 
-            def handler(arguments, _action=action, **kwargs):
-                return json.dumps(invoke(_action, arguments))
 
-            handle = ctx.register_tool(
-                "modernise_" + action,
-                "modernisation-engine",
-                {
-                    "name": "modernise_" + action,
-                    "description": DESCRIPTIONS.get(
-                        action,
-                        "Source-read-only "
-                        + action
-                        + ". Writes only plugin-owned job metadata. Never runs repository code or models.",
-                    ),
-                    "parameters": parameters,
-                },
-                handler,
-            )
-            if handle is None:
-                # Upstream returns None when the tool was NOT registered: a
-                # name already claimed by another toolset (shadow refusal), or
-                # a registration that did not take effect. Silently continuing
-                # would load a partial surface while plugin.yaml still
-                # advertises every tool, so refuse the whole registration.
-                raise RuntimeError(
-                    "Modernisation tool collision or refused registration; "
-                    "a partial tool surface is not exposed"
-                )
-            handles.append(handle)
-    except BaseException:
-        for handle in reversed(handles):
-            handle.dispose()
-        raise
+class _Inputs(ToolParams, extra="allow"):
+    """The model's arguments as sent: the engine validates them, unknown ones included."""
+
+
+def _declare(action: str) -> None:
+    required = REQUIRED[action]
+    fields = required if action != "status" else ["job"]
+    schema = ConfigDict(json_schema_extra={"required": required, "additionalProperties": False})
+    base = type(f"_{action}_base", (_Inputs,), {"model_config": schema, "__module__": __name__})
+    inputs = create_model(f"_{action}_inputs", __base__=base, **{
+        key: (Any, Field(default_factory=lambda: None, json_schema_extra=dict(PROPERTIES[key])))
+        for key in fields
+    })
+
+    def call(ctx: ToolCall, params: ToolParams) -> str:
+        return json.dumps(_invoke(ctx.services, action, params.model_dump(exclude_unset=True)))
+
+    call.__name__ = "modernise_" + action
+    call.__doc__ = DESCRIPTIONS.get(
+        action,
+        "Source-read-only " + action + ". Writes only plugin-owned job metadata. Never runs repository code or models.",
+    )
+    call.__annotations__ = {"ctx": ToolCall, "params": inputs, "return": str}
+    plugin.tool(call, toolset="modernisation-engine")
+
+
+for _action in REQUIRED:
+    _declare(_action)
+
+
+def _cli_arguments() -> Iterator[CliArgument]:
+    """``hermes modernise`` declared from ``interface.setup``, which the slash and standalone parsers use."""
+    parser = argparse.ArgumentParser(add_help=False)
+    setup(parser)
+    for action in parser._actions:
+        yield CliArgument(
+            action.option_strings[0] if action.option_strings else action.dest,
+            kind=action.type or str,
+            choices=tuple(action.choices or ()),
+            default=action.default,
+            optional=action.nargs == "?",
+        )
+
+
+@plugin.cli_command("modernise", "Migration source assessment and evidence status", arguments=tuple(_cli_arguments()))
+def _cli(ctx: CliContext, args: Mapping[str, Any]) -> CliResult:
+    fields = {key: args.get(key) for key in PROPERTIES}
+    try:
+        result = _invoke(ctx.services, args["operation"], arguments_for(fields))
+    except ContractError as error:
+        result = {"error": "INVALID_ARGUMENTS", "message": str(error), "execution_performed": False}
+    return CliResult(json.dumps(result), 2 if "error" in result else 0)
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ContractError(message)
+
+
+@plugin.command(
+    "modernise",
+    "Assess sources, plan review and inspect evidence; execution gated",
+    args_hint="<operation> [options]",
+    argument_mode="text",
+)
+def _slash(ctx: CommandContext, raw_args: str) -> str:
+    try:
+        words = shlex.split(raw_args or "status")
+        configured = ctx.services.settings.get("operator_config", None)
+        if words and (words[0] == "approve" or (words[0] in ("run", "resume") and configured is None)):
+            return json.dumps(_invoke(ctx.services, words[0], {}))
+        parser = _Parser(add_help=False)
+        setup(parser)
+        arguments = parser.parse_args(words)
+        fields = {key: getattr(arguments, key, None) for key in PROPERTIES}
+        return json.dumps(_invoke(ctx.services, arguments.operation, arguments_for(fields)))
+    except (ContractError, ValueError) as error:
+        return json.dumps({"error": "INVALID_ARGUMENTS", "message": str(error)})

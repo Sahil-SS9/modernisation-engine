@@ -1,82 +1,56 @@
-"""Registration must stay fail-closed when the host declines to register a tool.
+"""The SDK declarations: the surface the manifest advertises, and each surface reaching the shared service.
 
-Upstream ``PluginContext.register_tool`` returns ``None`` in two situations that
-both mean "the tool was NOT registered": a name already claimed by another
-toolset (shadow refusal, so ``None`` is a collision), and a registration that
-did not take effect.  Returning ``None`` is therefore never a successful
-registration, and silently continuing would leave ``plugin.yaml`` advertising
-tools the host does not actually expose.
-
-``register_command`` (slash) is different: the host legitimately *skips* an
-optional surface, for example when the name conflicts with a built-in command.
-That skip must not abort plugin loading.
-
-These tests use a purpose-built context so they need no native host.
+Hermes owns registration for SDK plugins: a name it declines (already taken by another toolset) is logged and
+left out by the host, so the adapter no longer refuses the whole plugin itself. The names are prefixed
+``modernise_`` and the catalog gate checks them against built-in tools.
 """
 
-import pytest
+import json
+from pathlib import Path
+from types import SimpleNamespace
 
-from hermes_modernisation.adapters.hermes import register
+from hermes_modernisation.adapters import hermes as adapter
+from hermes_sdk.testing import FakeServices, TestHost
 
-
-class _Handle:
-    def __init__(self, log, name):
-        self._log = log
-        self.name = name
-
-    def dispose(self):
-        self._log.append(self.name)
+_MANIFEST = Path(__file__).resolve().parents[2] / "plugin.yaml"
 
 
-class _Ctx:
-    """Minimal stand-in for the host PluginContext."""
-
-    def __init__(self, refuse_tool=None, slash_skipped=False):
-        self.refuse_tool = refuse_tool
-        self.slash_skipped = slash_skipped
-        self.registered_tools = []
-        self.handles = []
-        self.disposed = []
-
-    def register_cli_command(self, name, description, setup_fn, handler_fn=None, **kwargs):
-        handle = _Handle(self.disposed, "cli:" + name)
-        self.handles.append(handle)
-        return handle
-
-    def register_command(self, name, handler, **kwargs):
-        if self.slash_skipped:
-            return None
-        handle = _Handle(self.disposed, "slash:" + name)
-        self.handles.append(handle)
-        return handle
-
-    def register_tool(self, name, toolset, schema, handler, **kwargs):
-        if name == self.refuse_tool:
-            return None
-        self.registered_tools.append(name)
-        handle = _Handle(self.disposed, "tool:" + name)
-        self.handles.append(handle)
-        return handle
+def _manifest_tools() -> list[str]:
+    lines = _MANIFEST.read_text().splitlines()
+    names = []
+    for line in lines[lines.index("provides_tools:") + 1 :]:
+        if not line.startswith("  - "):
+            break
+        names.append(line[4:].strip())
+    return names
 
 
-def test_registration_refuses_when_the_host_declines_a_tool():
-    ctx = _Ctx(refuse_tool="modernise_run")
-    with pytest.raises(RuntimeError, match="collision"):
-        register(ctx)
-    # Fail-closed: every handle created before the refusal is released.
-    assert sorted(ctx.disposed) == sorted(handle.name for handle in ctx.handles)
-    assert "modernise_run" not in ctx.registered_tools
+def test_every_manifest_tool_and_both_commands_are_declared():
+    assert sorted(tool.name for tool in adapter.plugin.tools) == sorted(_manifest_tools())
+    declared = sorted((type(item).__name__, item.name) for item in adapter.plugin.extensions)
+    assert declared == [("CliCommand", "modernise"), ("SlashCommand", "modernise")]
 
 
-def test_registration_tolerates_a_skipped_optional_slash_surface():
-    ctx = _Ctx(slash_skipped=True)
-    register(ctx)
-    assert ctx.registered_tools, "tools must still register when slash is skipped"
-    assert ctx.disposed == []
+def test_the_model_sees_the_declared_schema():
+    (inventory,) = [tool for tool in adapter.plugin.tools if tool.name == "modernise_inventory"]
+    parameters = inventory.schema["parameters"]
+    assert parameters["required"] == ["job", "section", "page"]
+    assert parameters["additionalProperties"] is False
+    assert parameters["properties"]["page"]["type"] == "integer"
 
 
-def test_registration_records_every_tool_when_the_host_accepts_them():
-    ctx = _Ctx()
-    register(ctx)
-    assert ctx.registered_tools
-    assert ctx.disposed == []
+def test_tools_cli_and_slash_reach_the_same_service():
+    with TestHost(adapter.plugin, services=FakeServices()) as host:
+        tool = json.loads(host.call_tool("modernise_schema", {"name": "business-rule-v1"}))
+        cli = host.run_command("modernise", ["schema", "--name", "business-rule-v1"])
+        slash = adapter._slash(SimpleNamespace(services=host.services), "schema --name business-rule-v1")
+    assert tool["schema"]["properties"]["kind"]["const"] == "BusinessRule"
+    assert (cli.status, json.loads(cli.text)) == (0, tool)
+    assert json.loads(slash) == tool
+
+
+def test_cli_errors_exit_2():
+    with TestHost(adapter.plugin, services=FakeServices()) as host:
+        result = host.run_command("modernise", ["inventory", "--job", "nope", "--section", "rules", "--page", "0"])
+    assert result.status == 2
+    assert "error" in json.loads(result.text)

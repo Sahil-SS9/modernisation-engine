@@ -92,9 +92,14 @@ The rules it will not break:
 - **Never backwards.** A wheelhouse that lacks a recent release cannot move a
   project to an older one; candidates that are not strictly newer are dropped. This
   was a real defect: against a thin wheelhouse it proposed `pytest 8.4.2 -> 8.3.5`.
+  Versions are ordered by PEP 440, and a pre-release is only chosen to replace one.
 - **Pins only.** A range is left alone; choosing a version for `>=2.0` is a
   decision, not a rewrite.
 - **Markers and comments survive.** Only the version token changes.
+- **A dry run lists only what `--apply` changes.** An update moves every copy of the pin that can be edited. Pins
+  left behind are listed under `unsupported` (for example spaced or hash-pinned lines in a requirements file) and
+  lines with environment markers under `unresolved`. An unchanged file is not written. Poetry-style dependency tables
+  are not read.
 - **Refusal over invention.** A requirement with no matching wheel is reported,
   never guessed.
 - **No closure claim.** It reads wheel filenames, not metadata, so transitive
@@ -147,6 +152,19 @@ registered protected behaviour contract.
 - Execution needs trusted operator configuration and a fresh exact signed grant. Archived grants and fixture signatures cannot authorise a live run.
 - Prompt text, repository instructions and model output are data, not authority.
 
+## Disclosure
+
+Needs Hermes Agent 1.1.0 or newer. Adds 27 `modernise_*` tools, `hermes modernise` and `/modernise`.
+
+- **Reads** source trees and files at the absolute paths you or the agent supply. Symlinks, `.env`, `auth.json`,
+  `credentials.json` and SSH keys are refused. Repository code is never imported or run.
+- **Writes** job records under the plugin's data folder. `recipe` creates a new folder at the path given. The
+  wheelhouse adapter rewrites the requirements or pyproject file you pass it, and only with `--apply`.
+- **Runs** nothing until you set `operator_config` and sign a one-use owner grant. Then `run`, `cancel` and
+  `recover` call the local `docker` CLI, outside Hermes's command approval, to run and remove network-disabled
+  containers from images you allow-list.
+- **Sends** nothing: no network calls, telemetry or self-update.
+
 ## Quick start
 
 ```sh
@@ -182,7 +200,7 @@ Nothing below is in this release. Listed in the order the gaps actually block re
 
 ## Verification
 
-The current engineering gate passes **463 tests** with zero failures, errors or skips. Lint and native plugin validation also pass. The gate covers the core assessment, contract, candidate, evidence and safety boundaries. Live production execution remains an owner-gated deployment step.
+The engineering gate (`scripts/checks.sh`) runs in an owner-approved sandbox with pinned reference inputs, and has not been re-run for 0.1.0. Some of its tests cannot pass without those inputs and the sandbox's own isolation, and one fails on released Hermes (see `docker/README.md`). Live production execution remains an owner-gated deployment step.
 
 ## Documentation
 

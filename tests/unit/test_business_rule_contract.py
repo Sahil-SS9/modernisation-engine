@@ -94,7 +94,7 @@ def test_business_rule_schema_descriptor_is_native_data_only_and_matches_the_exp
     assert schema["properties"]["kind"]["const"] == "BusinessRule"
     assert {"source_refs", "review_state", "case_ids", "assertion_ids", "coverage_status", "unknowns"} <= set(schema["required"])
     assert result["sha256"] == hashlib.sha256(dumps(schema)).hexdigest()
-    assert json.loads(Path("/source/schemas/business-rule-v1.json").read_text()) == schema
+    assert json.loads((Path(__file__).resolve().parents[2] / "schemas/business-rule-v1.json").read_text()) == schema
     assert not root.exists()
 
 

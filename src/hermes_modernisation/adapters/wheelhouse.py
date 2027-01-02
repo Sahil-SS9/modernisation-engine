@@ -11,9 +11,8 @@ Design limits, stated rather than hidden:
   the wheels in the wheelhouse declare; this module does not read wheel metadata,
   so it cannot prove a closure is complete.  Every result therefore carries
   ``closure_verified: False``.
-* Version ordering is numeric-segment ordering with pre-release/release-candidate
-  suffixes treated as *lower* than the release, which is enough to pick a highest
-  match among normal releases.  It is not full PEP 440.
+* Version ordering follows PEP 440.  A version that cannot be ordered is never chosen
+  by ``latest`` and never replaced; pre-releases are only chosen to replace one.
 * Environment markers are preserved verbatim and never evaluated; a marker'd line
   is reported with ``marker: True`` so a caller can refuse or review it.
 * It edits only lines that are already pinned (``==``).  A range is reported as
@@ -23,6 +22,7 @@ Design limits, stated rather than hidden:
 
 import hashlib
 import re
+from collections import Counter
 from pathlib import Path
 
 from ..dependencies import DependencyResolutionBlocked
@@ -51,23 +51,43 @@ def normalise(name):
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+# PEP 440, possessive where it repeats so a crafted version cannot backtrack.
+_VERSION = re.compile(
+    r"v?(?:(?P<epoch>\d++)!)?(?P<release>\d++(?:\.\d++)*+)"
+    r"(?:[._-]?(?P<pre>alpha|beta|preview|pre|a|b|c|rc)[._-]?(?P<pre_n>\d*+))?"
+    r"(?:-(?P<post_bare>\d++)|[._-]?(?P<post>post|rev|r)[._-]?(?P<post_n>\d*+))?"
+    r"(?P<dev>[._-]?dev[._-]?(?P<dev_n>\d*+))?"
+    r"(?:\+(?P<local>[a-z0-9]++(?:[._-][a-z0-9]++)*+))?",
+    re.I,
+)
+_PRE = {"a": 0, "alpha": 0, "b": 1, "beta": 1, "c": 2, "rc": 2, "pre": 2, "preview": 2}
+
+
 def _version_key(version):
-    """Order versions by numeric segments; pre-releases sort below the release."""
-    parts = re.split(r"[._-]", version)
-    key = []
-    prerelease = 0
-    for part in parts:
-        if part.isdigit():
-            key.append((0, int(part), ""))
-            continue
-        match = re.match(r"(\d+)(.*)", part)
-        if match:
-            key.append((0, int(match.group(1)), match.group(2)))
-            prerelease = 1
-        else:
-            key.append((1, 0, part))
-            prerelease = 1
-    return prerelease, tuple(key)
+    """Sort key in PEP 440 order (1.0.dev1 < 1.0rc1 < 1.0 < 1.0.post1 < 1.9), ``None`` if unorderable."""
+    match = _VERSION.fullmatch(version)
+    if not match:
+        return None
+    release = [int(part) for part in match["release"].split(".")]
+    while len(release) > 1 and not release[-1]:
+        release.pop()
+    post = match["post_bare"] or ((match["post_n"] or "0") if match["post"] else None)
+    if match["pre"]:
+        stage = (1, _PRE[match["pre"].lower()], int(match["pre_n"] or 0))
+    else:
+        stage = (0,) if match["dev"] and post is None else (2,)
+    local = tuple(
+        (1, int(part), "") if part.isdigit() else (0, 0, part.lower())
+        for part in re.split(r"[._-]", match["local"] or "")
+        if part
+    )
+    dev = int(match["dev_n"] or 0) if match["dev"] else float("inf")
+    return int(match["epoch"] or 0), tuple(release), stage, -1 if post is None else int(post), dev, local
+
+
+def _is_prerelease(version):
+    match = _VERSION.fullmatch(version)
+    return bool(match and (match["pre"] or match["dev"]))
 
 
 def _python_tag_ok(tag, python):
@@ -178,9 +198,13 @@ def resolve_requirement(requirement, index, python=None, policy="keep", allow_ma
     ]
     if policy == "keep":
         candidates = [wheel for wheel in candidates if wheel["version"] == requirement["version"]]
-    elif requirement["version"] and not allow_major:
-        current = _major(requirement["version"])
-        candidates = [wheel for wheel in candidates if _major(wheel["version"]) == current]
+    else:
+        candidates = [wheel for wheel in candidates if _version_key(wheel["version"])]
+        if not _is_prerelease(requirement["version"]):
+            candidates = [wheel for wheel in candidates if not _is_prerelease(wheel["version"])]
+        if requirement["version"] and not allow_major:
+            current = _major(requirement["version"])
+            candidates = [wheel for wheel in candidates if _major(wheel["version"]) == current]
     if not candidates:
         detail = (
             f"{requirement['name']}=={requirement['version']} is absent from the wheelhouse"
@@ -188,7 +212,7 @@ def resolve_requirement(requirement, index, python=None, policy="keep", allow_ma
             else f"{requirement['name']} has no compatible wheel under policy {policy}"
         )
         raise DependencyResolutionBlocked("pip", detail)
-    best = sorted(candidates, key=lambda wheel: _version_key(wheel["version"]))[-1]
+    best = sorted(candidates, key=lambda wheel: _version_key(wheel["version"]) or ())[-1]
     return {"name": best["name"], "version": best["version"], "filename": best["filename"]}
 
 
@@ -213,8 +237,9 @@ def resolve_requirements(text, index, python=None, policy="keep", allow_major=Fa
 
 
 def _newer(candidate, current):
-    """True only when ``candidate`` is strictly newer than ``current``."""
-    return _version_key(candidate) > _version_key(current)
+    """True only when both versions can be ordered and ``candidate`` is strictly newer."""
+    keys = _version_key(candidate), _version_key(current)
+    return None not in keys and keys[0] > keys[1]
 
 
 def plan_pin_updates(text, resolved):
@@ -228,7 +253,6 @@ def plan_pin_updates(text, resolved):
     a project while calling itself an upgrade.
     """
     updates = []
-    seen = set()
     for number, line in enumerate(text.splitlines(), start=1):
         requirement = parse_requirement(line)
         if requirement is None or not requirement["pin"]:
@@ -243,9 +267,8 @@ def plan_pin_updates(text, resolved):
         original_name = requirement["raw"].lstrip()[: match.end()]
         old = f"{original_name}=={requirement['version']}"
         new = f"{original_name}=={chosen['version']}"
-        if old not in requirement["raw"] or old in seen:
+        if old not in requirement["raw"]:
             continue
-        seen.add(old)
         updates.append(
             {
                 "line": number,
@@ -269,6 +292,108 @@ def find_requirements(root):
         if re.search(r"(?:^|[-_.])(requirements|constraints)(?:[._-][^/]*)?\.txt$", path.name, re.I)
     ]
     return found
+
+
+def _bump(declaration, version):
+    """``declaration`` with only its parsed version replaced."""
+    start, end = _REQUIREMENT.match(declaration).span("version")
+    return declaration[:start] + version + declaration[end:]
+
+
+def rewrite_requirements(text, updates):
+    """Apply pin updates to exactly the lines they were planned from."""
+    lines = text.splitlines(keepends=True)
+    for update in updates:
+        line = lines[update["line"] - 1]
+        body = line.rstrip("\r\n")
+        lines[update["line"] - 1] = _bump(body, update["to_version"]) + line[len(body) :]
+    return "".join(lines)
+
+
+# TOML strings and comments, so a pin quoted in a comment is never taken for a declaration.
+_TOML_TOKEN = re.compile(
+    r'"""(?:\\.|[^\\])*?"""|' r"'''.*?'''|" r'"(?:\\.|[^"\\\n])*+"|' r"'[^'\n]*+'|#[^\n]*+",
+    re.S,
+)
+
+
+def rewrite_pyproject(text, updates):
+    """Apply pin updates inside dependency lists only; comments and build requirements stay."""
+    import tomllib
+
+    def declared(document):
+        return list(_pyproject_sections(tomllib.loads(document)))
+
+    wanted = {(normalise(u["old"].split("==")[0]), u["from_version"]): u["to_version"] for u in updates}
+    # Last first, so earlier offsets stay true.
+    for token in reversed(list(_TOML_TOKEN.finditer(text))):
+        literal = token.group()
+        quote = literal[:3] if literal[:3] in ('"""', "'''") else literal[0]
+        body = literal[len(quote) : -len(quote)]
+        requirement = None if quote == "#" else parse_requirement(body)
+        version = requirement and requirement["pin"] and wanted.get((requirement["name"], requirement["version"]))
+        # Every copy of a planned pin that can be edited, however it is spaced, so no pin is split in two.
+        if version:
+            bumped = quote + _bump(body, version) + quote
+            candidate = text[: token.start()] + bumped + text[token.end() :]
+            if declared(candidate) != declared(text):
+                text = candidate
+    return text
+
+
+# Any way of writing an exact pin, so one the rewriter cannot edit is still reported.
+_LOOSE_PIN = re.compile(
+    r"\ufeff?\s*+(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*+)\s*+(?:\[[^\]]*+\])?\s*+==\s*+(?P<version>[^\s;#,\\=]++)"
+)
+
+
+def _behind(declarations, resolved):
+    """The declarations still pinned older than their resolved version, however they are written."""
+    behind = []
+    for declaration in declarations:
+        match = _LOOSE_PIN.match(declaration)
+        chosen = match and resolved.get(normalise(match["name"]))
+        if chosen and _newer(chosen["version"], match["version"]):
+            behind.append(
+                {
+                    "declaration": declaration.strip(),
+                    "name": normalise(match["name"]),
+                    "from_version": match["version"],
+                    "to_version": chosen["version"],
+                }
+            )
+    return behind
+
+
+def apply_plan(text, updates, resolved, pyproject):
+    """Rewrite ``text`` and say what that did: ``(patched, effective updates, pins left behind)``.
+
+    The dry run and ``--apply`` both use this, so a plan lists only what an apply changes.
+    """
+    if pyproject:
+        import tomllib
+
+        def declarations(document):
+            return list(_pyproject_sections(tomllib.loads(document)))
+    else:
+        declarations = str.splitlines
+
+    def pins(document):
+        return Counter((pin["name"], pin["from_version"]) for pin in _behind(declarations(document), resolved))
+
+    patched = (rewrite_pyproject if pyproject else rewrite_requirements)(text, updates) if updates else text
+    before, after = pins(text), pins(patched)
+    effective = [
+        update
+        for update in updates
+        if after[key := (normalise(update["old"].split("==")[0]), update["from_version"])] < before[key]
+    ]
+    unread = [
+        {"declaration": line.strip(), "name": normalise(pin["name"]), "from_version": pin["version"], "to_version": None}
+        for line in declarations(patched)
+        if parse_requirement(line) is None and (pin := _LOOSE_PIN.match(line))
+    ]
+    return patched, effective, _behind(declarations(patched), resolved) + unread
 
 
 class WheelhouseAdapter:
@@ -343,7 +468,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     target = args.requirements or args.pyproject
-    text = target.read_text()
+    text = target.read_bytes().decode()
     dependencies = None
     try:
         index = scan_wheelhouse(args.wheelhouse)
@@ -366,11 +491,10 @@ def main(argv=None):
         print(json.dumps({"error": "REFUSED", "message": str(error), "execution_performed": False}))
         return 2
 
-    if args.apply and updates:
-        patched = text
-        for update in updates:
-            patched = patched.replace(update["old"], update["new"], 1)
-        args.requirements.write_text(patched)
+    patched, updates, unsupported = apply_plan(text, updates, resolved, bool(args.pyproject))
+    applied = bool(args.apply and patched != text)
+    if applied:
+        target.write_bytes(patched.encode())
 
     print(
         json.dumps(
@@ -382,7 +506,8 @@ def main(argv=None):
                 "unresolved": unresolved,
                 "updates": updates,
                 "closure_verified": False,
-                "applied": bool(args.apply and updates),
+                "applied": applied,
+                "unsupported": unsupported,
                 "execution_performed": False,
             }
         )
